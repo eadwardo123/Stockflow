@@ -1,6 +1,6 @@
 <div class="page-header">
     <div>
-        <p class="page-eyebrow">StockFlow</p>
+        <p class="page-eyebrow">PerParcels</p>
         <h1 class="page-title">{{translate "Beginner tutorial"}}</h1>
         {{#if (eq workspacePreferences.language_code 'id')}}
         <p class="page-subtitle">Panduan sederhana untuk mulai mengatur stok dan transaksi.</p>
@@ -18,11 +18,14 @@
             <li class="mb-3"><strong>Buat tempat penyimpanan.</strong> Buka <a href="/master-data">Data utama</a>, lalu tambahkan gudang dan rak. Gudang adalah lokasi besar; rak adalah tempat barang di dalamnya.</li>
             <li class="mb-3"><strong>Tambahkan barang dan pemasok.</strong> Buat satuan, merek, barang, dan pemasok. Gunakan nama dan kode yang mudah dikenali tim.</li>
             <li class="mb-3"><strong>Catat barang masuk.</strong> Buka <a href="/purchase-orders">Pembelian dan Pre-order</a>, buat pesanan pembelian dari pemasok, lalu gunakan bagian penerimaan untuk menambahkan stok ke gudang.</li>
-            <li class="mb-3"><strong>Catat penjualan.</strong> Buka <a href="/stock-transactions">Transaksi stok</a>, pilih mode jual, barang, lokasi, jumlah, dan harga. Stok berkurang dan transaksi masuk ke jurnal.</li>
+            <li class="mb-3"><strong>Catat penjualan dan periksa hasilnya.</strong> Buka <a href="/stock-transactions">Transaksi stok</a>, pilih mode jual, barang, lokasi, jumlah, dan harga. Pastikan stok berubah di <a href="/stock-report">laporan stok</a> dan transaksi muncul di <a href="/financial-journal">jurnal keuangan</a>.</li>
             <li class="mb-3"><strong>Pindahkan atau pesan barang.</strong> Gunakan <a href="/transfers">Transfer</a> untuk memindahkan stok antar gudang. Gunakan bagian Pre-orders untuk mencatat permintaan pelanggan sebelum barang tersedia.</li>
             <li><strong>Periksa pembayaran.</strong> Tambahkan tanggal jatuh tempo pada pembelian atau penjualan yang belum lunas. Dasbor akan menandai tagihan saat jatuh tempo atau terlambat.</li>
         </ol>
     </div>
+</div>
+<div class="alert alert-info mt-4" role="note">
+    <strong>Sebelum memasukkan data nyata:</strong> coba alur lengkap di workspace uji—terima stok, catat penjualan, lalu cocokkan jumlah stok dan jurnal.
 </div>
 <div class="section-panel">
     <div class="section-panel-header"><div><h2 class="section-panel-title">Istilah singkat</h2></div></div>
@@ -36,11 +39,14 @@
             <li class="mb-3"><strong>Create storage locations.</strong> Open <a href="/master-data">Master data</a> and add a warehouse and shelf. A warehouse is the larger location; a shelf is where the item sits.</li>
             <li class="mb-3"><strong>Add items and suppliers.</strong> Create units, brands, items, and suppliers. Use names and codes your team will recognize.</li>
             <li class="mb-3"><strong>Record incoming stock.</strong> Open <a href="/purchase-orders">Purchase and Pre-orders</a>, create a supplier purchase order, then use Receive stock to put the delivery into a warehouse.</li>
-            <li class="mb-3"><strong>Record a sale.</strong> Open <a href="/stock-transactions">Stock transactions</a>, choose Sell stock, then select the item, location, quantity, and price. Stock decreases and the transaction is added to the journal.</li>
+            <li class="mb-3"><strong>Record a sale and verify it.</strong> Open <a href="/stock-transactions">Stock transactions</a>, choose Sell stock, then select the item, location, quantity, and price. Confirm stock changed in the <a href="/stock-report">stock report</a> and the transaction appears in the <a href="/financial-journal">financial journal</a>.</li>
             <li class="mb-3"><strong>Move or reserve stock.</strong> Use <a href="/transfers">Transfers</a> to move stock between warehouses. Use the Pre-orders section to record customer demand before stock arrives.</li>
             <li><strong>Track payments.</strong> Set a due date on an unpaid purchase or sale. The dashboard flags balances when they become due or overdue.</li>
         </ol>
     </div>
+</div>
+<div class="alert alert-info mt-4" role="note">
+    <strong>Before entering live data:</strong> try the full workflow in a test workspace—receive stock, record a sale, then verify the stock count and journal.
 </div>
 <div class="section-panel">
     <div class="section-panel-header"><div><h2 class="section-panel-title">Quick glossary</h2></div></div>

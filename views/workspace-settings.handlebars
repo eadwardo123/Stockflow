@@ -2,29 +2,30 @@
     <div>
         <p class="page-eyebrow">{{translate "Workspace settings"}}</p>
         <h1 class="page-title">{{translate "Workspace settings"}}</h1>
-        {{#if (eq workspacePreferences.language_code 'id')}}
-        <p class="page-subtitle">Pilih bahasa dan mata uang tampilan untuk seluruh ruang kerja.</p>
-        {{else}}
-        <p class="page-subtitle">Choose the display language and currency for this workspace.</p>
-        {{/if}}
+        <p class="page-subtitle">{{translate "Choose display language and currency for this workspace."}}</p>
     </div>
 </div>
 
 <div id="settingsMessage" class="alert d-none mb-4" role="alert"></div>
 
 <div class="op-card" style="max-width:760px;">
-    <div class="op-card-header"><h2 class="op-card-title">{{#if (eq workspacePreferences.language_code 'id')}}Bahasa dan mata uang{{else}}Language and currency{{/if}}</h2></div>
+    <div class="op-card-header"><h2 class="op-card-title">{{translate "Language and currency"}}</h2></div>
     <div class="op-card-body">
         <form id="workspaceSettingsForm" class="row g-3">
             <div class="col-md-6">
-                <label for="languageCode" class="form-label">{{#if (eq workspacePreferences.language_code 'id')}}Bahasa{{else}}Language{{/if}}</label>
+                <label for="languageCode" class="form-label">{{translate "Language"}}</label>
                 <select id="languageCode" name="languageCode" class="form-select" required>
                     <option value="en" {{#if (eq workspacePreferences.language_code 'en')}}selected{{/if}}>English</option>
                     <option value="id" {{#if (eq workspacePreferences.language_code 'id')}}selected{{/if}}>Bahasa Indonesia</option>
+                    <option value="es" {{#if (eq workspacePreferences.language_code 'es')}}selected{{/if}}>Español</option>
+                    <option value="fr" {{#if (eq workspacePreferences.language_code 'fr')}}selected{{/if}}>Français</option>
+                    <option value="de" {{#if (eq workspacePreferences.language_code 'de')}}selected{{/if}}>Deutsch</option>
+                    <option value="ms" {{#if (eq workspacePreferences.language_code 'ms')}}selected{{/if}}>Bahasa Melayu</option>
+                    <option value="vi" {{#if (eq workspacePreferences.language_code 'vi')}}selected{{/if}}>Tiếng Việt</option>
                 </select>
             </div>
             <div class="col-md-6">
-                <label for="currencyCode" class="form-label">{{#if (eq workspacePreferences.language_code 'id')}}Mata uang tampilan{{else}}Display currency{{/if}}</label>
+                <label for="currencyCode" class="form-label">{{translate "Display currency"}}</label>
                 <select id="currencyCode" name="currencyCode" class="form-select" required>
                     <option value="IDR" {{#if (eq workspacePreferences.currency_code 'IDR')}}selected{{/if}}>IDR · Indonesian rupiah</option>
                     <option value="USD" {{#if (eq workspacePreferences.currency_code 'USD')}}selected{{/if}}>USD · US dollar</option>
@@ -34,20 +35,55 @@
                     <option value="MYR" {{#if (eq workspacePreferences.currency_code 'MYR')}}selected{{/if}}>MYR · Malaysian ringgit</option>
                     <option value="AUD" {{#if (eq workspacePreferences.currency_code 'AUD')}}selected{{/if}}>AUD · Australian dollar</option>
                     <option value="JPY" {{#if (eq workspacePreferences.currency_code 'JPY')}}selected{{/if}}>JPY · Japanese yen</option>
+                    <option value="THB" {{#if (eq workspacePreferences.currency_code 'THB')}}selected{{/if}}>THB · Thai baht</option>
+                    <option value="VND" {{#if (eq workspacePreferences.currency_code 'VND')}}selected{{/if}}>VND · Vietnamese dong</option>
+                    <option value="PHP" {{#if (eq workspacePreferences.currency_code 'PHP')}}selected{{/if}}>PHP · Philippine peso</option>
                 </select>
             </div>
             <div class="col-12">
-                <p class="text-muted mb-0">{{#if (eq workspacePreferences.language_code 'id')}}Mata uang hanya mengubah tampilan. Nilai lama tidak dikonversi dengan kurs valuta asing.{{else}}Currency changes are display-only. Existing values are not converted using foreign-exchange rates.{{/if}}</p>
+                <p class="text-muted mb-0">{{translate "Currency changes are display-only. Existing values are not converted using foreign-exchange rates."}}</p>
             </div>
             <div class="col-12"><button class="btn btn-primary" type="submit">{{translate "Save settings"}}</button></div>
         </form>
     </div>
 </div>
 
+<div class="op-card mt-4" style="max-width:760px;">
+    <div class="op-card-header">
+        <h2 class="op-card-title">{{translate "Workspace subscription"}}</h2>
+    </div>
+    <div class="op-card-body">
+        <p class="mb-2">{{translate "Monthly plan"}}:
+            <strong>{{rupiahExact monthlyAmount}}</strong>
+        </p>
+        <p class="mb-3">{{translate "Status"}}:
+            <strong>{{billingStatus}}</strong>
+        </p>
+        {{#if billingConfigured}}
+            {{#if (eq workspaceRole 'owner')}}
+                {{#unless billingActive}}
+                <button id="startSubscription" class="btn btn-primary" type="button">
+                    {{translate "Subscribe monthly"}}
+                </button>
+                {{/unless}}
+            {{else}}
+                <p class="text-muted mb-0">{{translate "Only the workspace owner can start a subscription payment."}}</p>
+            {{/if}}
+        {{else}}
+            <p class="text-muted mb-0">Midtrans is not fully configured. Set <code>MIDTRANS_SERVER_KEY</code>, <code>MIDTRANS_CLIENT_KEY</code>, and <code>MIDTRANS_MONTHLY_AMOUNT_IDR</code>.</p>
+        {{/if}}
+        <div id="billingMessage" class="alert d-none mt-3 mb-0" role="status" aria-live="polite"></div>
+    </div>
+</div>
+
+{{#if midtransClientKey}}
+<script src="{{midtransSnapUrl}}" data-client-key="{{midtransClientKey}}"></script>
+{{/if}}
+
 <script>
 const workspaceSettingsForm = document.getElementById('workspaceSettingsForm')
 const settingsMessage = document.getElementById('settingsMessage')
-const csrfToken = "{{csrfToken}}"
+const csrfToken = {{{json csrfToken}}}
 
 workspaceSettingsForm.addEventListener('submit', async (event) => {
     event.preventDefault()
@@ -76,4 +112,54 @@ workspaceSettingsForm.addEventListener('submit', async (event) => {
         settingsMessage.classList.remove('d-none')
     }
 })
+
+const startSubscriptionButton = document.getElementById('startSubscription')
+if (startSubscriptionButton) {
+    const billingMessage = document.getElementById('billingMessage')
+    const showBillingMessage = (type, text) => {
+        billingMessage.className = `alert alert-${type} mt-3 mb-0`
+        billingMessage.textContent = text
+    }
+    const waitForSubscription = async () => {
+        for (let attempt = 0; attempt < 15; attempt += 1) {
+            const response = await fetch('/api/billing/status', {credentials: 'include'})
+            const result = await response.json()
+            if (!response.ok) throw new Error(result.error || 'Unable to confirm subscription status')
+            if (result.status === 'active') {
+                showBillingMessage('success', 'Subscription active.')
+                window.setTimeout(() => location.reload(), 700)
+                return
+            }
+            await new Promise((resolve) => window.setTimeout(resolve, 2000))
+        }
+        showBillingMessage('warning', 'Payment received. Subscription activation is still processing; refresh this page shortly.')
+    }
+
+    startSubscriptionButton.addEventListener('click', async () => {
+        startSubscriptionButton.disabled = true
+        try {
+            const response = await fetch('/api/create-checkout-session', {
+                method: 'POST',
+                credentials: 'include',
+                headers: {'Content-Type': 'application/json', 'x-csrf-token': csrfToken},
+                body: JSON.stringify({})
+            })
+            const result = await response.json()
+            if (!response.ok) throw new Error(result.error || 'Unable to start checkout')
+            if (!window.snap) throw new Error('Midtrans checkout did not load. Please refresh and try again.')
+            window.snap.pay(result.token, {
+                onSuccess: () => waitForSubscription().catch((error) => showBillingMessage('danger', error.message)),
+                onPending: () => showBillingMessage('warning', 'Payment is pending. This page will update after Midtrans confirms it.'),
+                onError: (error) => showBillingMessage('danger', error?.status_message || 'Midtrans payment failed.'),
+                onClose: () => {
+                    startSubscriptionButton.disabled = false
+                    showBillingMessage('warning', 'Checkout closed before a confirmed payment.')
+                }
+            })
+        } catch (error) {
+            startSubscriptionButton.disabled = false
+            showBillingMessage('danger', error.message)
+        }
+    })
+}
 </script>

@@ -223,7 +223,7 @@ CREATE TABLE workspace_onboarding (
 CREATE TABLE workspace_preferences (
     id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
     currency_code CHAR(3) NOT NULL DEFAULT 'IDR',
-    language_code ENUM('en', 'id') NOT NULL DEFAULT 'en',
+    language_code VARCHAR(8) NOT NULL DEFAULT 'en',
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

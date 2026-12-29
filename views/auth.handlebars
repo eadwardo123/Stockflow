@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{#if isRegister}}Create account{{else}}Sign in{{/if}} · StockFlow</title>
+    <title>{{#if isRegister}}Create account{{else}}Sign in{{/if}} · PerParcels</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -148,13 +148,13 @@
 </head>
 <body>
     <main class="auth-panel">
-        <a class="brand" href="/login" aria-label="StockFlow">
+        <a class="brand" href="/login" aria-label="PerParcels">
             <span class="brand-mark" aria-hidden="true">S</span>
-            <span>StockFlow</span>
+            <span>PerParcels</span>
         </a>
         <p class="eyebrow">Inventory workspace</p>
         <h1>{{#if isRegister}}Create your account{{else}}Welcome back{{/if}}</h1>
-        <p class="intro">{{#if isRegister}}Set up an account to access StockFlow.{{else}}Sign in to continue to your inventory workspace.{{/if}}</p>
+        <p class="intro">{{#if isRegister}}Set up an account to access PerParcels.{{else}}Sign in to continue to your inventory workspace.{{/if}}</p>
 
         {{#if error}}<p class="error" role="alert">{{error}}</p>{{/if}}
 
@@ -185,7 +185,7 @@
         </form>
 
         <p class="switch">
-            {{#if isRegister}}Already have an account? <a href="/login">Sign in</a>{{else}}New to StockFlow? <a href="/register">Create an account</a>{{/if}}
+            {{#if isRegister}}Already have an account? <a href="/login">Sign in</a>{{else}}New to PerParcels? <a href="/register">Create an account</a>{{/if}}
         </p>
     </main>
 </body>

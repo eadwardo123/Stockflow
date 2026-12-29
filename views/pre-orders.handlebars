@@ -172,7 +172,7 @@ document.getElementById('preOrderForm')?.addEventListener('submit', async (event
     try {
         const response = await fetch('/api/pre-orders', {
             method: 'POST',
-            headers: {'Content-Type': 'application/json', ...window.stockFlowCsrfHeaders()},
+            headers: {'Content-Type': 'application/json', ...window.perParcelsCsrfHeaders()},
             body: JSON.stringify(payload)
         })
         const result = await response.json()
@@ -190,7 +190,7 @@ document.querySelectorAll('.fulfill-preorder').forEach((button) => {
         try {
             const response = await fetch(`/api/pre-orders/${id}/status`, {
                 method: 'PATCH',
-                headers: {'Content-Type': 'application/json', ...window.stockFlowCsrfHeaders()},
+                headers: {'Content-Type': 'application/json', ...window.perParcelsCsrfHeaders()},
                 body: JSON.stringify({status: 'FULFILLED'})
             })
             const result = await response.json()

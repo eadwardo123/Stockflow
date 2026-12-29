@@ -12,21 +12,38 @@ import {createCipheriv, createDecipheriv, createHash, randomBytes, scrypt as scr
 import {gunzipSync, gzipSync} from 'node:zlib'
 import pool, {ensureWorkspaceDatabase, runWithBaseDatabase, runWithWorkspaceDatabase} from './db.js'
 import inventoryRouter from './inventory.js';
-import Stripe from 'stripe';
 import http from 'http';
 import { Server } from 'socket.io';
+import {validateLaunchConfig} from './launch-config.js'
+import {
+    isSupportedCurrency,
+    isSupportedLanguage,
+    workspaceLocale
+} from './localization.js'
 
 const app = express()
-app.use((req, res, next) => {
-  req.io = io;
-  next();
-});
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const server = http.createServer(app);
 const io = new Server(server);
+app.use((req, res, next) => {
+    req.io = io
+    next()
+})
 const port = Number(process.env.PORT) || 3003
 const production = process.env.NODE_ENV === 'production'
+const midtransProduction = process.env.MIDTRANS_IS_PRODUCTION === 'true'
+const midtransApiBase = midtransProduction ? 'https://api.midtrans.com' : 'https://api.sandbox.midtrans.com'
+const midtransSnapUrl = midtransProduction
+    ? 'https://app.midtrans.com/snap/snap.js'
+    : 'https://app.sandbox.midtrans.com/snap/snap.js'
+const midtransConfigured = Boolean(process.env.MIDTRANS_SERVER_KEY && process.env.MIDTRANS_CLIENT_KEY)
+const midtransMonthlyAmount = Number(process.env.MIDTRANS_MONTHLY_AMOUNT_IDR)
 const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS || 0)
+
+const launchConfig = validateLaunchConfig(process.env, {production})
+if (launchConfig.errors.length) {
+    throw new Error(`Launch configuration errors:\n- ${launchConfig.errors.join('\n- ')}`)
+}
+for (const warning of launchConfig.warnings) console.warn(warning)
 
 if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0) {
     throw new Error('TRUST_PROXY_HOPS must be a non-negative integer')
@@ -54,11 +71,24 @@ const sessionStore = new MySQLStore({
     expiration: sessionLifetime,
     schema: {tableName: 'app_sessions'}
 })
+const sessionMiddleware = session({
+    name: 'perparcels.sid',
+    secret: sessionSecret || 'SESSION_SECRET must be set in production',
+    store: sessionStore,
+    resave: false,
+    saveUninitialized: false,
+    rolling: true,
+    cookie: {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: production,
+        maxAge: sessionLifetime
+    }
+})
 const scrypt = promisify(scryptCallback)
 
 const workspacePreferenceChecks = new Map()
-const workspaceLocale = (preferences = {}) => preferences.language_code === 'id' ? 'id-ID' : 'en-US'
-const workspaceCurrency = (preferences = {}) => /^[A-Z]{3}$/.test(preferences.currency_code || '')
+const workspaceCurrency = (preferences = {}) => isSupportedCurrency(preferences.currency_code)
     ? preferences.currency_code
     : 'IDR'
 const formatWorkspaceCurrency = (value, preferences = {}, compact = false) => {
@@ -92,9 +122,19 @@ const interfaceTranslations = {
         'Team access': 'Akses tim',
         'Audit log': 'Log audit',
         'Backups': 'Cadangan',
-        'About StockFlow': 'Tentang StockFlow',
+        'About PerParcels': 'Tentang PerParcels',
         'Workspace settings': 'Pengaturan ruang kerja',
         'Beginner tutorial': 'Panduan pemula',
+        'Choose display language and currency for this workspace.': 'Pilih bahasa dan mata uang tampilan untuk seluruh ruang kerja.',
+        'Language and currency': 'Bahasa dan mata uang',
+        'Language': 'Bahasa',
+        'Display currency': 'Mata uang tampilan',
+        'Currency changes are display-only. Existing values are not converted using foreign-exchange rates.': 'Mata uang hanya mengubah tampilan. Nilai lama tidak dikonversi dengan kurs valuta asing.',
+        'Workspace subscription': 'Langganan workspace',
+        'Monthly plan': 'Paket bulanan',
+        'Subscribe monthly': 'Berlangganan bulanan',
+        'Status': 'Status',
+        'Only the workspace owner can start a subscription payment.': 'Hanya pemilik workspace yang dapat memulai pembayaran.',
         'Manage master data': 'Kelola data utama',
         'Enable alerts': 'Aktifkan notifikasi',
         'Sign out': 'Keluar',
@@ -254,6 +294,174 @@ const interfaceTranslations = {
     }
 }
 
+Object.assign(interfaceTranslations, {
+    es: {
+        'Overview': 'Resumen',
+        'Dashboard': 'Panel',
+        'Financial journal': 'Diario financiero',
+        'Costing methods': 'Métodos de costeo',
+        'WAC report': 'Informe WAC',
+        'FIFO report': 'Informe FIFO',
+        'Inventory': 'Inventario',
+        'Stock transactions': 'Movimientos de inventario',
+        'Transfers': 'Traslados',
+        'Procurement': 'Compras',
+        'Purchase and Pre-orders': 'Compras y pedidos anticipados',
+        'Setup': 'Configuración',
+        'Master data': 'Datos maestros',
+        'Team access': 'Acceso del equipo',
+        'Workspace settings': 'Configuración del espacio de trabajo',
+        'Beginner tutorial': 'Guía para principiantes',
+        'Information': 'Información',
+        'About PerParcels': 'Acerca de PerParcels',
+        'New transaction': 'Nueva transacción',
+        'Sign out': 'Cerrar sesión',
+        'Choose display language and currency for this workspace.': 'Elige el idioma y la moneda de visualización para este espacio de trabajo.',
+        'Language and currency': 'Idioma y moneda',
+        'Language': 'Idioma',
+        'Display currency': 'Moneda de visualización',
+        'Currency changes are display-only. Existing values are not converted using foreign-exchange rates.': 'La moneda solo cambia la visualización. Los valores existentes no se convierten según el tipo de cambio.',
+        'Workspace subscription': 'Suscripción del espacio de trabajo',
+        'Monthly plan': 'Plan mensual',
+        'Subscribe monthly': 'Suscribirse mensualmente',
+        'Status': 'Estado',
+        'Only the workspace owner can start a subscription payment.': 'Solo el propietario del espacio de trabajo puede iniciar el pago de una suscripción.',
+        'Save settings': 'Guardar configuración'
+    },
+    fr: {
+        'Overview': 'Vue d’ensemble',
+        'Dashboard': 'Tableau de bord',
+        'Financial journal': 'Journal financier',
+        'Costing methods': 'Méthodes de valorisation',
+        'WAC report': 'Rapport CMUP',
+        'FIFO report': 'Rapport FIFO',
+        'Inventory': 'Inventaire',
+        'Stock transactions': 'Mouvements de stock',
+        'Transfers': 'Transferts',
+        'Procurement': 'Approvisionnement',
+        'Purchase and Pre-orders': 'Achats et précommandes',
+        'Setup': 'Configuration',
+        'Master data': 'Données de référence',
+        'Team access': 'Accès de l’équipe',
+        'Workspace settings': 'Paramètres de l’espace de travail',
+        'Beginner tutorial': 'Guide pour débutants',
+        'Information': 'Informations',
+        'About PerParcels': 'À propos de PerParcels',
+        'New transaction': 'Nouvelle transaction',
+        'Sign out': 'Déconnexion',
+        'Choose display language and currency for this workspace.': 'Choisissez la langue et la devise d’affichage de cet espace de travail.',
+        'Language and currency': 'Langue et devise',
+        'Language': 'Langue',
+        'Display currency': 'Devise d’affichage',
+        'Currency changes are display-only. Existing values are not converted using foreign-exchange rates.': 'La devise ne change que l’affichage. Les montants existants ne sont pas convertis au taux de change.',
+        'Workspace subscription': 'Abonnement de l’espace de travail',
+        'Monthly plan': 'Offre mensuelle',
+        'Subscribe monthly': 'S’abonner mensuellement',
+        'Status': 'Statut',
+        'Only the workspace owner can start a subscription payment.': 'Seul le propriétaire de l’espace de travail peut lancer le paiement de l’abonnement.',
+        'Save settings': 'Enregistrer les paramètres'
+    },
+    de: {
+        'Overview': 'Übersicht',
+        'Dashboard': 'Dashboard',
+        'Financial journal': 'Finanzjournal',
+        'Costing methods': 'Bewertungsmethoden',
+        'WAC report': 'WAC-Bericht',
+        'FIFO report': 'FIFO-Bericht',
+        'Inventory': 'Lagerbestand',
+        'Stock transactions': 'Lagerbewegungen',
+        'Transfers': 'Umlagerungen',
+        'Procurement': 'Beschaffung',
+        'Purchase and Pre-orders': 'Einkäufe und Vorbestellungen',
+        'Setup': 'Einrichtung',
+        'Master data': 'Stammdaten',
+        'Team access': 'Teamzugriff',
+        'Workspace settings': 'Arbeitsbereichseinstellungen',
+        'Beginner tutorial': 'Einführung',
+        'Information': 'Informationen',
+        'About PerParcels': 'Über PerParcels',
+        'New transaction': 'Neue Transaktion',
+        'Sign out': 'Abmelden',
+        'Choose display language and currency for this workspace.': 'Wählen Sie die Anzeigesprache und Währung für diesen Arbeitsbereich.',
+        'Language and currency': 'Sprache und Währung',
+        'Language': 'Sprache',
+        'Display currency': 'Anzeigewährung',
+        'Currency changes are display-only. Existing values are not converted using foreign-exchange rates.': 'Die Währung ändert nur die Anzeige. Bestehende Werte werden nicht zum Wechselkurs umgerechnet.',
+        'Workspace subscription': 'Arbeitsbereichsabonnement',
+        'Monthly plan': 'Monatstarif',
+        'Subscribe monthly': 'Monatlich abonnieren',
+        'Status': 'Status',
+        'Only the workspace owner can start a subscription payment.': 'Nur der Arbeitsbereichsinhaber kann eine Abonnementzahlung starten.',
+        'Save settings': 'Einstellungen speichern'
+    },
+    ms: {
+        'Overview': 'Ringkasan',
+        'Dashboard': 'Papan pemuka',
+        'Financial journal': 'Jurnal kewangan',
+        'Costing methods': 'Kaedah kos',
+        'WAC report': 'Laporan WAC',
+        'FIFO report': 'Laporan FIFO',
+        'Inventory': 'Inventori',
+        'Stock transactions': 'Transaksi stok',
+        'Transfers': 'Pemindahan',
+        'Procurement': 'Perolehan',
+        'Purchase and Pre-orders': 'Pembelian dan prapesanan',
+        'Setup': 'Persediaan',
+        'Master data': 'Data induk',
+        'Team access': 'Akses pasukan',
+        'Workspace settings': 'Tetapan ruang kerja',
+        'Beginner tutorial': 'Panduan pemula',
+        'Information': 'Maklumat',
+        'About PerParcels': 'Tentang PerParcels',
+        'New transaction': 'Transaksi baharu',
+        'Sign out': 'Log keluar',
+        'Choose display language and currency for this workspace.': 'Pilih bahasa dan mata wang paparan untuk ruang kerja ini.',
+        'Language and currency': 'Bahasa dan mata wang',
+        'Language': 'Bahasa',
+        'Display currency': 'Mata wang paparan',
+        'Currency changes are display-only. Existing values are not converted using foreign-exchange rates.': 'Mata wang hanya mengubah paparan. Nilai sedia ada tidak ditukar mengikut kadar pertukaran asing.',
+        'Workspace subscription': 'Langganan ruang kerja',
+        'Monthly plan': 'Pelan bulanan',
+        'Subscribe monthly': 'Langganan bulanan',
+        'Status': 'Status',
+        'Only the workspace owner can start a subscription payment.': 'Hanya pemilik ruang kerja boleh memulakan pembayaran langganan.',
+        'Save settings': 'Simpan tetapan'
+    },
+    vi: {
+        'Overview': 'Tổng quan',
+        'Dashboard': 'Bảng điều khiển',
+        'Financial journal': 'Nhật ký tài chính',
+        'Costing methods': 'Phương pháp tính giá vốn',
+        'WAC report': 'Báo cáo WAC',
+        'FIFO report': 'Báo cáo FIFO',
+        'Inventory': 'Hàng tồn kho',
+        'Stock transactions': 'Giao dịch kho',
+        'Transfers': 'Điều chuyển',
+        'Procurement': 'Mua hàng',
+        'Purchase and Pre-orders': 'Đơn mua và đặt trước',
+        'Setup': 'Thiết lập',
+        'Master data': 'Dữ liệu chính',
+        'Team access': 'Quyền truy cập nhóm',
+        'Workspace settings': 'Cài đặt không gian làm việc',
+        'Beginner tutorial': 'Hướng dẫn cho người mới',
+        'Information': 'Thông tin',
+        'About PerParcels': 'Giới thiệu PerParcels',
+        'New transaction': 'Giao dịch mới',
+        'Sign out': 'Đăng xuất',
+        'Choose display language and currency for this workspace.': 'Chọn ngôn ngữ và tiền tệ hiển thị cho không gian làm việc này.',
+        'Language and currency': 'Ngôn ngữ và tiền tệ',
+        'Language': 'Ngôn ngữ',
+        'Display currency': 'Tiền tệ hiển thị',
+        'Currency changes are display-only. Existing values are not converted using foreign-exchange rates.': 'Tiền tệ chỉ thay đổi cách hiển thị. Giá trị hiện có không được quy đổi theo tỷ giá ngoại tệ.',
+        'Workspace subscription': 'Gói đăng ký không gian làm việc',
+        'Monthly plan': 'Gói hàng tháng',
+        'Subscribe monthly': 'Đăng ký hàng tháng',
+        'Status': 'Trạng thái',
+        'Only the workspace owner can start a subscription payment.': 'Chỉ chủ sở hữu không gian làm việc mới có thể bắt đầu thanh toán gói đăng ký.',
+        'Save settings': 'Lưu cài đặt'
+    }
+})
+
 const ensureWorkspacePreferences = async () => {
     const [[database]] = await pool.query('SELECT DATABASE() AS databaseName')
     const databaseName = database.databaseName
@@ -264,10 +472,11 @@ const ensureWorkspacePreferences = async () => {
                 CREATE TABLE IF NOT EXISTS workspace_preferences (
                     id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
                     currency_code CHAR(3) NOT NULL DEFAULT 'IDR',
-                    language_code ENUM('en', 'id') NOT NULL DEFAULT 'en',
+                    language_code VARCHAR(8) NOT NULL DEFAULT 'en',
                     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             `)
+            await pool.query("ALTER TABLE workspace_preferences MODIFY language_code VARCHAR(8) NOT NULL DEFAULT 'en'")
             await pool.query("INSERT IGNORE INTO workspace_preferences (id, currency_code, language_code) VALUES (1, 'IDR', 'en')")
         })()
         workspacePreferenceChecks.set(databaseName, check)
@@ -305,37 +514,184 @@ app.engine('handlebars', engine({
 app.set('view engine', 'handlebars')
 app.set('views', './views')
 
-app.post('/api/webhooks/stripe', express.raw({ type: 'application/json' }), async (req, res) => {
-    const sig = req.headers['stripe-signature'];
-    let event;
-
+const midtransRequest = async (endpoint, body) => {
+    if (!process.env.MIDTRANS_SERVER_KEY) throw new Error('MIDTRANS_SERVER_KEY is not configured.')
+    const response = await fetch(`${midtransApiBase}${endpoint}`, {
+        method: body ? 'POST' : 'GET',
+        signal: AbortSignal.timeout(15000),
+        headers: {
+            Authorization: `Basic ${Buffer.from(`${process.env.MIDTRANS_SERVER_KEY}:`).toString('base64')}`,
+            Accept: 'application/json',
+            ...(body ? {'Content-Type': 'application/json'} : {})
+        },
+        ...(body ? {body: JSON.stringify(body)} : {})
+    })
+    const responseText = await response.text()
+    let result
     try {
-        event = stripe.webhooks.constructEvent(req.body, sig, process.env.STRIPE_WEBHOOK_SECRET);
-    } catch (err) {
-        console.error(`Webhook signature verification failed: ${err.message}`);
-        return res.status(400).send(`Webhook Error: ${err.message}`);
+        result = JSON.parse(responseText)
+    } catch {
+        throw new Error(`Midtrans returned an invalid response (${response.status}).`)
+    }
+    if (!response.ok) {
+        throw new Error(result.status_message || `Midtrans request failed (${response.status}).`)
+    }
+    return result
+}
+
+const isValidMidtransSignature = (notification) => {
+    const {order_id: orderId, status_code: statusCode, gross_amount: grossAmount, signature_key: signature} = notification
+    if (![orderId, statusCode, grossAmount, signature].every((value) => typeof value === 'string')) return false
+    if (!/^[a-f0-9]{128}$/i.test(signature) || !process.env.MIDTRANS_SERVER_KEY) return false
+    const expected = createHash('sha512')
+        .update(`${orderId}${statusCode}${grossAmount}${process.env.MIDTRANS_SERVER_KEY}`)
+        .digest()
+    return timingSafeEqual(Buffer.from(signature, 'hex'), expected)
+}
+
+const getNextMonthlyChargeTime = () => {
+    const jakartaTime = new Date(Date.now() + 7 * 60 * 60 * 1000)
+    const originalDay = jakartaTime.getUTCDate()
+    jakartaTime.setUTCDate(1)
+    jakartaTime.setUTCMonth(jakartaTime.getUTCMonth() + 1)
+    const lastDayOfMonth = new Date(Date.UTC(jakartaTime.getUTCFullYear(), jakartaTime.getUTCMonth() + 1, 0)).getUTCDate()
+    jakartaTime.setUTCDate(Math.min(originalDay, lastDayOfMonth))
+    return `${jakartaTime.toISOString().slice(0, 19).replace('T', ' ')} +0700`
+}
+
+app.post('/api/webhooks/midtrans', express.json({limit: '32kb'}), async (req, res) => {
+    const notification = req.body
+    if (!notification || typeof notification !== 'object' || Array.isArray(notification)) {
+        return res.status(400).json({error: 'Midtrans notification body is invalid.'})
+    }
+    if (!isValidMidtransSignature(notification)) {
+        return res.status(401).json({error: 'Midtrans notification signature is invalid.'})
     }
 
-    // Listen for successful payments or subscription updates
-    if (event.type === 'invoice.payment_succeeded' || event.type === 'customer.subscription.updated') {
-        const subscription = event.data.object;
-        const customerId = subscription.customer;
-        const workspaceDb = subscription.metadata?.workspaceDatabase;
-
-        if (workspaceDb) {
-            await pool.query(`
-                INSERT INTO workspace_subscriptions (workspace_database, stripe_customer_id, stripe_subscription_id, status)
-                VALUES (?, ?, ?, ?)
-                ON DUPLICATE KEY UPDATE 
-                    stripe_subscription_id = VALUES(stripe_subscription_id),
-                    status = VALUES(status),
-                    updated_at = CURRENT_TIMESTAMP
-            `, [workspaceDb, customerId, subscription.id, subscription.status]);
+    let recurringSubscriptionCreated = false
+    try {
+        const [[billing]] = await pool.query(`
+            SELECT workspace_database, amount, status, midtrans_subscription_id
+            FROM workspace_billing_transactions
+            WHERE order_id = ?
+        `, [notification.order_id])
+        if (!billing && typeof notification.subscription_id === 'string') {
+            const [[workspaceSubscription]] = await pool.query(`
+                SELECT workspace_database, status
+                FROM workspace_billing_subscriptions
+                WHERE midtrans_subscription_id = ?
+            `, [notification.subscription_id])
+            if (!workspaceSubscription) return res.json({received: true})
+            const currentSubscription = await midtransRequest(
+                `/v1/subscriptions/${encodeURIComponent(notification.subscription_id)}`
+            )
+            if (!['active', 'inactive'].includes(currentSubscription.status)) {
+                throw new Error('Midtrans returned an unsupported subscription status.')
+            }
+            if (currentSubscription.status !== workspaceSubscription.status) {
+                await pool.query(`
+                    UPDATE workspace_billing_subscriptions
+                    SET status = ?, updated_at = CURRENT_TIMESTAMP
+                    WHERE midtrans_subscription_id = ?
+                `, [currentSubscription.status, notification.subscription_id])
+                io.to(`workspace:${workspaceSubscription.workspace_database}`).emit(
+                    'subscription-updated',
+                    {status: currentSubscription.status}
+                )
+            }
+            return res.json({received: true})
         }
-    }
+        if (!billing) return res.json({received: true})
+        if (Number(notification.gross_amount) !== Number(billing.amount)) {
+            return res.status(400).json({error: 'Midtrans payment amount does not match the billing transaction.'})
+        }
+        if (billing.midtrans_subscription_id) return res.json({received: true})
 
-    res.json({ received: true });
-});
+        const paid = notification.transaction_status === 'settlement'
+            || (notification.transaction_status === 'capture' && notification.fraud_status === 'accept')
+        if (!paid) {
+            if (['deny', 'cancel', 'expire', 'failure'].includes(notification.transaction_status)) {
+                await pool.query(`
+                    UPDATE workspace_billing_transactions
+                    SET status = ?, updated_at = CURRENT_TIMESTAMP
+                    WHERE order_id = ? AND midtrans_subscription_id IS NULL
+                `, [notification.transaction_status, notification.order_id])
+            }
+            return res.json({received: true})
+        }
+
+        const [claim] = await pool.query(`
+            UPDATE workspace_billing_transactions
+            SET status = 'processing', updated_at = CURRENT_TIMESTAMP
+            WHERE order_id = ?
+              AND status IN ('creating', 'pending', 'payment_received')
+              AND midtrans_subscription_id IS NULL
+        `, [notification.order_id])
+        if (!claim.affectedRows) return res.json({received: true})
+
+        if (typeof notification.saved_token_id !== 'string' || !notification.saved_token_id) {
+            await pool.query(`
+                UPDATE workspace_billing_transactions
+                SET status = 'requires_attention', updated_at = CURRENT_TIMESTAMP
+                WHERE order_id = ? AND status = 'processing'
+            `, [notification.order_id])
+            console.error(`Midtrans payment ${notification.order_id} was paid but did not include a recurring card token.`)
+            return res.json({received: true})
+        }
+
+        const subscription = await midtransRequest('/v1/subscriptions', {
+            name: `perparcels-${createHash('sha256').update(billing.workspace_database).digest('hex').slice(0, 16)}`,
+            amount: String(billing.amount),
+            currency: 'IDR',
+            payment_type: 'credit_card',
+            token: notification.saved_token_id,
+            schedule: {
+                interval: 1,
+                interval_unit: 'month',
+                start_time: getNextMonthlyChargeTime()
+            },
+            retry_schedule: {
+                interval: 1,
+                interval_unit: 'day',
+                max_interval: 3
+            },
+            metadata: {workspace_database: billing.workspace_database}
+        })
+        if (subscription.status !== 'active' || !subscription.id) {
+            throw new Error('Midtrans did not activate the recurring subscription.')
+        }
+        recurringSubscriptionCreated = true
+
+        await pool.query(`
+            INSERT INTO workspace_billing_subscriptions
+                (workspace_database, midtrans_subscription_id, status, updated_at)
+            VALUES (?, ?, 'active', CURRENT_TIMESTAMP)
+            ON DUPLICATE KEY UPDATE
+                midtrans_subscription_id = VALUES(midtrans_subscription_id),
+                status = 'active',
+                updated_at = CURRENT_TIMESTAMP
+        `, [billing.workspace_database, subscription.id])
+        await pool.query(`
+            UPDATE workspace_billing_transactions
+            SET status = 'active', midtrans_subscription_id = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE order_id = ? AND midtrans_subscription_id IS NULL
+        `, [subscription.id, notification.order_id])
+        io.to(`workspace:${billing.workspace_database}`).emit('subscription-updated', {status: 'active'})
+        return res.json({received: true})
+    } catch (error) {
+        if (!recurringSubscriptionCreated && typeof notification.order_id === 'string') {
+            await pool.query(`
+                UPDATE workspace_billing_transactions
+                SET status = 'payment_received', updated_at = CURRENT_TIMESTAMP
+                WHERE order_id = ? AND status = 'processing' AND midtrans_subscription_id IS NULL
+            `, [notification.order_id]).catch((updateError) => {
+                console.error('Unable to release Midtrans notification for retry:', updateError)
+            })
+        }
+        console.error('Unable to process Midtrans notification:', error)
+        return res.status(500).json({error: 'Unable to process Midtrans notification.'})
+    }
+})
 
 app.use(express.json({limit: '1mb'}))
 app.use(express.urlencoded({
@@ -344,23 +700,46 @@ app.use(express.urlencoded({
 }))
 
 app.get('/health', (req, res) => {
-    res.status(200).send('OK');
+    res.status(200).json({status: 'ok', service: 'perparcels'});
 });
 
-app.use(session({
-    name: 'stockflow.sid',
-    secret: sessionSecret || 'SESSION_SECRET must be set in production',
-    store: sessionStore,
-    resave: false,
-    saveUninitialized: false,
-    rolling: true,
-    cookie: {
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: production,
-        maxAge: sessionLifetime
+app.get('/ready', async (req, res) => {
+    try {
+        await runWithBaseDatabase(() => pool.query('SELECT 1'));
+        await sessionStore.onReady();
+        res.status(200).json({status: 'ready', database: 'ok', sessions: 'ok'});
+    } catch (error) {
+        console.error('Readiness check failed:', error);
+        res.status(503).json({status: 'not-ready', database: 'unavailable', sessions: 'unavailable'});
     }
-}))
+});
+
+app.use(sessionMiddleware)
+io.engine.use(sessionMiddleware)
+io.use(async (socket, next) => {
+    try {
+        const user = socket.request.session?.user
+        if (!user?.id) return next(new Error('Authentication required'))
+        const [[membership]] = await runWithBaseDatabase(() => pool.query(`
+            SELECT database_name, is_active
+            FROM app_user_workspaces
+            WHERE user_id = ?
+            LIMIT 1
+        `, [Number(user.id)]))
+        if (!membership || !membership.is_active) return next(new Error('Workspace access is inactive'))
+        if (!/^[A-Za-z0-9_]+$/.test(membership.database_name)) {
+            return next(new Error('Workspace database is invalid'))
+        }
+        socket.data.workspaceDatabase = membership.database_name
+        return next()
+    } catch (error) {
+        console.error('Unable to authenticate Socket.IO connection:', error)
+        return next(new Error('Unable to authenticate connection'))
+    }
+})
+io.on('connection', (socket) => {
+    socket.join(`workspace:${socket.data.workspaceDatabase}`)
+})
 
 app.use((req, res, next) => {
     const flash = req.session.flash
@@ -370,7 +749,8 @@ app.use((req, res, next) => {
 })
 
 app.use(async (req, res, next) => {
-    if (['/login', '/register', '/logout'].includes(req.path)
+    if (req.path === '/'
+        || ['/login', '/register', '/logout'].includes(req.path)
         || req.path.startsWith('/invite/')
         || req.path.startsWith('/assets/')) return next()
     if (!req.session.user) {
@@ -426,21 +806,50 @@ app.use(async (req, res, next) => {
     }
 })
 
+app.use((req, res, next) => {
+    if (!req.path.startsWith('/api/')
+        || ['GET', 'HEAD', 'OPTIONS'].includes(req.method)
+        || req.path === '/api/create-checkout-session'
+        || req.path.startsWith('/api/billing/')
+        || !req.workspaceDatabase) return next()
+    const workspaceDatabase = req.workspaceDatabase
+    res.once('finish', () => {
+        if (res.statusCode < 400) {
+            req.io.to(`workspace:${workspaceDatabase}`).emit('workspace-updated', {
+                resource: req.path,
+                at: new Date().toISOString()
+            })
+        }
+    })
+    next()
+})
+
 const requireActiveSubscription = async (req, res, next) => {
     // Skip public routes, login, logout, static files, and billing/checkout routes
     if (['/login', '/register', '/logout', '/workspace-settings'].includes(req.path) || 
         req.path.startsWith('/api/webhooks') || 
         req.path.startsWith('/api/create-checkout-session') ||
+        req.path.startsWith('/api/billing/') ||
         req.path.startsWith('/assets/')) {
         return next();
     }
 
     if (!req.workspaceDatabase) return next();
 
-    const [[sub]] = await pool.query(
-        'SELECT status FROM workspace_subscriptions WHERE workspace_database = ?',
+    const [[midtransSubscription]] = await pool.query(
+        'SELECT status FROM workspace_billing_subscriptions WHERE workspace_database = ?',
         [req.workspaceDatabase]
-    );
+    )
+    let sub = midtransSubscription
+    if (!sub || (sub.status !== 'active' && sub.status !== 'trialing')) {
+        const [[legacySubscription]] = await pool.query(
+            'SELECT status FROM workspace_subscriptions WHERE workspace_database = ?',
+            [req.workspaceDatabase]
+        )
+        if (legacySubscription?.status === 'active' || legacySubscription?.status === 'trialing') {
+            sub = legacySubscription
+        }
+    }
 
     // If no subscription found or status isn't active/trialing, block them
     if (!sub || (sub.status !== 'active' && sub.status !== 'trialing')) {
@@ -634,26 +1043,83 @@ app.get('/invite/:token', async (req, res) => {
 })
 
 app.post('/api/create-checkout-session', requireWorkspaceRoles('owner'), async (req, res) => {
-    try {
-        const session = await stripe.checkout.sessions.create({
-            payment_method_types: ['card'],
-            line_items: [{
-                price: process.env.STRIPE_PRICE_ID,
-                quantity: 1,
-            }],
-            mode: 'subscription',
-            success_url: `${req.protocol}://${req.get('host')}/workspace-settings?success=true`,
-            cancel_url: `${req.protocol}://${req.get('host')}/workspace-settings?canceled=true`,
-            metadata: {
-                workspaceDatabase: req.workspaceDatabase // Ties the payment directly to this workspace
-            }
-        });
-        res.json({ url: session.url });
-    } catch (error) {
-        console.error('Stripe checkout error:', error);
-        res.status(500).json({ error: error.message });
+    if (!midtransConfigured) {
+        return res.status(503).json({error: 'Configure MIDTRANS_SERVER_KEY and MIDTRANS_CLIENT_KEY before accepting payments.'})
     }
-});
+    if (!Number.isSafeInteger(midtransMonthlyAmount) || midtransMonthlyAmount <= 0) {
+        return res.status(503).json({error: 'Configure MIDTRANS_MONTHLY_AMOUNT_IDR with the monthly plan price in whole rupiah.'})
+    }
+    const [[existingSubscription]] = await pool.query(`
+        SELECT status
+        FROM workspace_billing_subscriptions
+        WHERE workspace_database = ?
+    `, [req.workspaceDatabase])
+    const [[legacySubscription]] = await pool.query(`
+        SELECT status
+        FROM workspace_subscriptions
+        WHERE workspace_database = ?
+    `, [req.workspaceDatabase])
+    if ([existingSubscription?.status, legacySubscription?.status].some((status) => ['active', 'trialing'].includes(status))) {
+        return res.status(409).json({error: 'This workspace already has an active subscription.'})
+    }
+
+    const orderId = `PP-${Date.now()}-${randomBytes(8).toString('hex')}`
+    try {
+        await pool.query(`
+            INSERT INTO workspace_billing_transactions
+                (order_id, workspace_database, amount, status)
+            VALUES (?, ?, ?, 'creating')
+        `, [orderId, req.workspaceDatabase, midtransMonthlyAmount])
+        const transaction = await midtransRequest('/snap/v1/transactions', {
+            transaction_details: {
+                order_id: orderId,
+                gross_amount: midtransMonthlyAmount
+            },
+            item_details: [{
+                id: 'perparcels-monthly',
+                price: midtransMonthlyAmount,
+                quantity: 1,
+                name: 'PerParcels monthly workspace subscription'
+            }],
+            customer_details: {
+                first_name: req.session.user.username,
+                email: req.session.user.email
+            },
+            enabled_payments: ['credit_card'],
+            credit_card: {secure: true, save_card: true}
+        })
+        if (typeof transaction.token !== 'string' || !transaction.token) {
+            throw new Error('Midtrans did not return a checkout token.')
+        }
+        await pool.query(`
+            UPDATE workspace_billing_transactions
+            SET status = 'pending', updated_at = CURRENT_TIMESTAMP
+            WHERE order_id = ?
+        `, [orderId])
+        return res.json({token: transaction.token, orderId})
+    } catch (error) {
+        await pool.query(`
+            UPDATE workspace_billing_transactions
+            SET status = 'failed', updated_at = CURRENT_TIMESTAMP
+            WHERE order_id = ?
+        `, [orderId]).catch((updateError) => console.error('Unable to mark Midtrans checkout failed:', updateError))
+        console.error('Unable to create Midtrans checkout:', error)
+        return res.status(502).json({error: 'Unable to start Midtrans checkout. Please try again.'})
+    }
+})
+
+app.get('/api/billing/status', async (req, res) => {
+    try {
+        const [[subscription]] = await pool.query(`
+            SELECT status
+            FROM workspace_billing_subscriptions
+            WHERE workspace_database = ?
+        `, [req.workspaceDatabase])
+        res.json({status: subscription?.status || 'inactive'})
+    } catch (error) {
+        sendError(res, error)
+    }
+})
 
 app.post('/register', registrationRateLimit, async (req, res) => {
     if (!verifyCsrfToken(req)) return renderAuth(res, 'register', 'Your form expired. Please try again.', createCsrfToken(req))
@@ -752,14 +1218,14 @@ app.post('/register', registrationRateLimit, async (req, res) => {
         await regenerateSession(req)
         req.session.user = {id: result.insertId, username, email, workspaceDatabase: databaseName, workspaceRole}
         req.session.csrfToken = randomBytes(32).toString('hex')
-        setFlash(req, 'success', 'Account created successfully. Welcome to StockFlow.')
+        setFlash(req, 'success', 'Account created successfully. Welcome to PerParcels.')
         res.redirect('/')
     } catch (error) {
         if (connection) await connection.rollback()
         if (error.code === 'ER_DUP_ENTRY') {
             return renderAuth(res, 'register', 'That username or email is already registered.', createCsrfToken(req))
         }
-        console.error(error)
+        console.error('Account registration failed:', {code: error.code, message: error.message})
         renderAuth(res, 'register', 'Account creation failed. Please try again.', createCsrfToken(req))
     } finally {
         connection?.release()
@@ -800,6 +1266,7 @@ app.post('/logout', (req, res, next) => {
     if (!verifyCsrfToken(req)) return res.status(403).send('Invalid form token')
     req.session.destroy((error) => {
         if (error) return next(error)
+        res.clearCookie('perparcels.sid', {httpOnly: true, sameSite: 'lax', secure: production})
         res.clearCookie('stockflow.sid', {httpOnly: true, sameSite: 'lax', secure: production})
         res.redirect('/login')
     })
@@ -896,15 +1363,16 @@ const quoteBackupTable = (tableName) => {
 }
 
 const encodeBackupValue = (value) => {
-    if (Buffer.isBuffer(value)) return {__stockFlowType: 'buffer', value: value.toString('base64')}
-    if (value instanceof Date) return {__stockFlowType: 'date', value: value.toISOString().replace('T', ' ').replace('Z', '')}
+    if (Buffer.isBuffer(value)) return {__perParcelsType: 'buffer', value: value.toString('base64')}
+    if (value instanceof Date) return {__perParcelsType: 'date', value: value.toISOString().replace('T', ' ').replace('Z', '')}
     return value
 }
 
 const decodeBackupValue = (value) => {
-    if (!value || typeof value !== 'object' || !value.__stockFlowType) return value
-    if (value.__stockFlowType === 'buffer') return Buffer.from(value.value, 'base64')
-    if (value.__stockFlowType === 'date') return value.value
+    const valueType = value?.__perParcelsType || value?.__stockFlowType
+    if (!value || typeof value !== 'object' || !valueType) return value
+    if (valueType === 'buffer') return Buffer.from(value.value, 'base64')
+    if (valueType === 'date') return value.value
     throw new Error('Backup contains an unsupported value type.')
 }
 
@@ -933,7 +1401,7 @@ const createEncryptedWorkspaceBackup = async (databaseName) => {
             })
         }
         return {
-            format: 'stockflow-workspace-backup',
+            format: 'perparcels-workspace-backup',
             version: 1,
             databaseName,
             createdAt: new Date().toISOString(),
@@ -944,7 +1412,7 @@ const createEncryptedWorkspaceBackup = async (databaseName) => {
     const iv = randomBytes(12)
     const cipher = createCipheriv('aes-256-gcm', key, iv)
     const ciphertext = Buffer.concat([cipher.update(compressed), cipher.final()])
-    const backup = Buffer.concat([Buffer.from('STOCKFLOW-BACKUP-V1\0'), iv, cipher.getAuthTag(), ciphertext])
+    const backup = Buffer.concat([Buffer.from('PERPARCELS-BACKUP-V1\0'), iv, cipher.getAuthTag(), ciphertext])
     const directory = path.join(backupRootDirectory(), databaseName)
     await mkdir(directory, {recursive: true})
     const fileName = `backup-${new Date().toISOString().slice(0, 10)}.sfbak`
@@ -962,10 +1430,15 @@ const createEncryptedWorkspaceBackup = async (databaseName) => {
 }
 
 const decryptWorkspaceBackup = (encryptedBackup) => {
-    const prefix = Buffer.from('STOCKFLOW-BACKUP-V1\0')
-    if (!Buffer.isBuffer(encryptedBackup) || encryptedBackup.length <= prefix.length + 28
-        || !encryptedBackup.subarray(0, prefix.length).equals(prefix)) {
-        throw new Error('This is not a valid StockFlow backup file.')
+    const prefixes = [
+        Buffer.from('PERPARCELS-BACKUP-V1\0'),
+        Buffer.from('STOCKFLOW-BACKUP-V1\0')
+    ]
+    const prefix = Buffer.isBuffer(encryptedBackup)
+        ? prefixes.find((candidate) => encryptedBackup.subarray(0, candidate.length).equals(candidate))
+        : null
+    if (!prefix || encryptedBackup.length <= prefix.length + 28) {
+        throw new Error('This is not a valid PerParcels backup file.')
     }
     const key = getBackupEncryptionKey()
     const ivStart = prefix.length
@@ -978,7 +1451,8 @@ const decryptWorkspaceBackup = (encryptedBackup) => {
 }
 
 const restoreWorkspaceSnapshot = async (databaseName, snapshot) => {
-    if (snapshot?.format !== 'stockflow-workspace-backup' || snapshot.version !== 1
+    if (!['perparcels-workspace-backup', 'stockflow-workspace-backup'].includes(snapshot?.format)
+        || snapshot.version !== 1
         || snapshot.databaseName !== databaseName || !Array.isArray(snapshot.tables)) {
         throw new Error('Backup does not match this workspace or uses an unsupported format.')
     }
@@ -1158,6 +1632,7 @@ const transferFifoLayers = async (connection, itemId, fromWarehouseId, shelfId, 
 }
 
 app.get('/', async (req, res) => {
+    if (!req.session.user) return res.render('public-home', {layout: false})
     try {
         await ensureFinancialJournalDueDates()
         await ensurePreOrdersTable()
@@ -1252,16 +1727,42 @@ app.get('/workspace-members', async (req, res) => {
 })
 
 app.get('/workspace-settings', requireWorkspaceRoles('owner', 'admin'), (req, res) => {
-    res.render('workspace-settings')
+    const workspaceDatabase = req.workspaceDatabase
+    pool.query(`
+        SELECT status
+        FROM workspace_billing_subscriptions
+        WHERE workspace_database = ?
+    `, [workspaceDatabase]).then(async ([[subscription]]) => {
+        let billingStatus = subscription?.status || 'inactive'
+        if (billingStatus === 'inactive') {
+            const [[legacySubscription]] = await pool.query(`
+                SELECT status
+                FROM workspace_subscriptions
+                WHERE workspace_database = ?
+            `, [workspaceDatabase])
+            if (legacySubscription?.status === 'active' || legacySubscription?.status === 'trialing') {
+                billingStatus = legacySubscription.status
+            }
+        }
+        res.render('workspace-settings', {
+            billingStatus,
+            billingActive: ['active', 'trialing'].includes(billingStatus),
+            billingConfigured: midtransConfigured
+                && Number.isSafeInteger(midtransMonthlyAmount)
+                && midtransMonthlyAmount > 0,
+            monthlyAmount: Number.isSafeInteger(midtransMonthlyAmount) ? midtransMonthlyAmount : null,
+            midtransClientKey: midtransConfigured ? process.env.MIDTRANS_CLIENT_KEY : null,
+            midtransSnapUrl
+        })
+    }).catch((error) => sendServerError(res, error))
 })
 
 app.patch('/api/workspace-settings/preferences', requireWorkspaceRoles('owner', 'admin'), async (req, res) => {
     try {
         const currencyCode = String(req.body.currencyCode || '').trim().toUpperCase()
         const languageCode = String(req.body.languageCode || '').trim().toLowerCase()
-        const supportedCurrencies = new Set(['AUD', 'EUR', 'GBP', 'IDR', 'JPY', 'MYR', 'SGD', 'USD'])
-        if (!supportedCurrencies.has(currencyCode)) throw new Error('Choose a supported display currency')
-        if (!['en', 'id'].includes(languageCode)) throw new Error('Choose English or Bahasa Indonesia')
+        if (!isSupportedCurrency(currencyCode)) throw new Error('Choose a supported display currency')
+        if (!isSupportedLanguage(languageCode)) throw new Error('Choose a supported display language')
         await ensureWorkspacePreferences()
         await pool.query(`
             UPDATE workspace_preferences
@@ -2414,7 +2915,7 @@ app.get('/invoice/:id/download', async (req, res) => {
         const money = (amount) => formatWorkspaceCurrency(amount, req.workspacePreferences)
         const left = document.page.margins.left
         const right = document.page.width - document.page.margins.right
-        document.fillColor('#176b4a').font('Helvetica-Bold').fontSize(13).text('StockFlow')
+        document.fillColor('#176b4a').font('Helvetica-Bold').fontSize(13).text('PerParcels')
         document.moveDown(1)
         document.fillColor('#15231f').fontSize(26).text('INVOICE')
         document.moveDown(0.5)
@@ -2934,6 +3435,35 @@ const startServer = async () => {
     }
     const [[workspace]] = await pool.query('SELECT owner_user_id FROM app_workspace WHERE id = 1')
     workspaceOwnerId = workspace?.owner_user_id ? Number(workspace.owner_user_id) : null
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS workspace_billing_subscriptions (
+            workspace_database VARCHAR(64) NOT NULL PRIMARY KEY,
+            midtrans_subscription_id VARCHAR(64) NOT NULL,
+            status VARCHAR(32) NOT NULL,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `)
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS workspace_billing_transactions (
+            order_id VARCHAR(64) NOT NULL PRIMARY KEY,
+            workspace_database VARCHAR(64) NOT NULL,
+            amount BIGINT UNSIGNED NOT NULL,
+            status VARCHAR(32) NOT NULL,
+            midtrans_subscription_id VARCHAR(64) NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX idx_workspace_billing_transactions_workspace (workspace_database, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `)
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS workspace_subscriptions (
+            workspace_database VARCHAR(64) NOT NULL PRIMARY KEY,
+            stripe_customer_id VARCHAR(255) NULL,
+            stripe_subscription_id VARCHAR(255) NULL,
+            status VARCHAR(32) NOT NULL,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `)
     await sessionStore.onReady()
 
     const PORT = Number(process.env.PORT) || 3003;
@@ -2953,3 +3483,22 @@ startServer().catch((error) => {
     console.error('Unable to initialize authentication storage:', error)
     process.exit(1)
 })
+
+let shutdownStarted = false
+const shutdown = (signal) => {
+    if (shutdownStarted) return
+    shutdownStarted = true
+    console.log(`${signal} received; shutting down gracefully`)
+    server.close(async () => {
+        try {
+            await sessionStore.close()
+        } catch (error) {
+            console.error('Unable to close session store:', error)
+        }
+        await pool.end().catch((error) => console.error('Unable to close database pools:', error))
+        process.exit(0)
+    })
+    setTimeout(() => process.exit(1), 10000).unref()
+}
+process.once('SIGTERM', () => shutdown('SIGTERM'))
+process.once('SIGINT', () => shutdown('SIGINT'))

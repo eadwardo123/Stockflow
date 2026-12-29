@@ -2,7 +2,7 @@
     <div>
         <p class="page-eyebrow">Workspace settings</p>
         <h1 class="page-title">Team access</h1>
-        <p class="page-subtitle">Manage who can work in this company's StockFlow workspace.</p>
+        <p class="page-subtitle">Manage who can work in this company's PerParcels workspace.</p>
     </div>
 </div>
 
@@ -110,7 +110,7 @@ const showTeamMessage = (type, text) => {
 const sendTeamRequest = async (url, method, body) => {
     const response = await fetch(url, {
         method,
-        headers: {'Content-Type': 'application/json', ...window.stockFlowCsrfHeaders()},
+        headers: {'Content-Type': 'application/json', ...window.perParcelsCsrfHeaders()},
         body: JSON.stringify(body)
     })
     const result = await response.json()

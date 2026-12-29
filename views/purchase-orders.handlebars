@@ -189,7 +189,7 @@ async function submitForm(form, endpoint, payload) {
     try {
         const r = await fetch(endpoint, {
             method: 'POST',
-            headers: {'Content-Type': 'application/json', ...window.stockFlowCsrfHeaders()},
+            headers: {'Content-Type': 'application/json', ...window.perParcelsCsrfHeaders()},
             body: JSON.stringify(payload)
         })
         const j = await r.json()

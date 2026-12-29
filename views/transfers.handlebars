@@ -127,7 +127,7 @@ form.addEventListener('submit', async (e) => {
     try {
         const r = await fetch('/api/transfers', {
             method: 'POST',
-            headers: {'Content-Type': 'application/json', ...window.stockFlowCsrfHeaders()},
+            headers: {'Content-Type': 'application/json', ...window.perParcelsCsrfHeaders()},
             body: JSON.stringify(payload)
         })
         const j = await r.json()

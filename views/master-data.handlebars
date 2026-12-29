@@ -430,7 +430,7 @@ document.querySelectorAll('.save-markup-btn').forEach((btn) => {
         try {
             const r = await fetch(`/api/item-costs/${itemId}`, {
                 method: 'PATCH',
-                headers: {'Content-Type': 'application/json', ...window.stockFlowCsrfHeaders()},
+                headers: {'Content-Type': 'application/json', ...window.perParcelsCsrfHeaders()},
                 body: JSON.stringify({markupPct})
             })
             const j = await r.json()
@@ -458,7 +458,7 @@ document.querySelectorAll('form[data-endpoint]').forEach((form) => {
         try {
             const response = await fetch(form.dataset.endpoint, {
                 method: 'POST',
-                headers: {'Content-Type': 'application/json', ...window.stockFlowCsrfHeaders()},
+                headers: {'Content-Type': 'application/json', ...window.perParcelsCsrfHeaders()},
                 body: JSON.stringify(Object.fromEntries(new FormData(form)))
             })
             const result = await response.json()

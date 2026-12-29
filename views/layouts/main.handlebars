@@ -5,11 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{csrfToken}}">
-    <title>StockFlow · Inventory Management</title>
+    <title>PerParcels · Inventory Management</title>
     <script>
         // Supply the current session token to fetch requests that modify application data.
-        window.stockFlowCsrfHeaders = () => ({
-            'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]') ? .content || ''
+        window.perParcelsCsrfHeaders = () => ({
+            'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content || ''
         })
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -809,7 +809,7 @@
     <div class="app-shell">
         <!-- ── Sidebar ─────────────────────────────────────── -->
         <aside class="sidebar" aria-label="Main navigation">
-            <a class="sidebar-logo" href="/">
+            <a class="sidebar-logo" href="/" aria-label="PerParcels home">
                 <div class="sidebar-logo-mark">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
                         stroke-linecap="round" stroke-linejoin="round" color="#fff">
@@ -817,7 +817,7 @@
                         <polyline points="9 22 9 12 15 12 15 22" />
                     </svg>
                 </div>
-                <span class="sidebar-logo-text">Stock<span>Flow</span></span>
+                <span class="sidebar-logo-text">Per<span>Parcels</span></span>
             </a>
 
             <nav>
@@ -959,13 +959,13 @@
 
                 <div class="sidebar-section">
                     <p class="sidebar-section-title">{{translate "Information"}}</p>
-                    <a class="sidebar-link" href="/about" data-page="{{translate 'About StockFlow'}}">
+                    <a class="sidebar-link" href="/about" data-page="{{translate 'About PerParcels'}}">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="12" cy="12" r="10" />
                             <line x1="12" y1="16" x2="12" y2="12" />
                             <line x1="12" y1="8" x2="12.01" y2="8" /></svg>
-                        {{translate "About StockFlow"}}
+                        {{translate "About PerParcels"}}
                     </a>
                 </div>
             </nav>
@@ -992,7 +992,7 @@
                             <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
                             <polyline points="9 22 9 12 15 12 15 22" /></svg>
                     </div>
-                    <span class="sidebar-logo-text" style="color:#fff;">StockFlow</span>
+                    <span class="sidebar-logo-text" style="color:#fff;">PerParcels</span>
                 </a>
                 <a class="btn btn-sm btn-primary" href="/stock-transactions#transaction-form">+
                     {{translate "New transaction"}}</a>
@@ -1005,7 +1005,7 @@
             <!-- Top bar -->
             <header class="topbar" id="topbar">
                 <div class="topbar-left">
-                    <a href="/">StockFlow</a>
+                    <a href="/">PerParcels</a>
                     <span class="topbar-sep">/</span>
                     <span class="topbar-page" id="topbar-page">{{translate "Dashboard"}}</span>
                 </div>
@@ -1042,7 +1042,7 @@
     <script>
         // Active sidebar link
         const path = window.location.pathname
-        const selectedReportMethod = new URLSearchParams(window.location.search).get('method') ? .toUpperCase() || 'WAC'
+        const selectedReportMethod = new URLSearchParams(window.location.search).get('method')?.toUpperCase() || 'WAC'
         document.querySelectorAll('.sidebar-link').forEach((link) => {
             const href = link.getAttribute('href')
             const costingMethod = link.dataset.costingReport
@@ -1058,20 +1058,8 @@
 
         // Top bar date
         const d = new Date()
-        const workspaceLanguage = {
-            {
-                {
-                    json workspacePreferences.language_code
-                }
-            }
-        }
-        const workspaceCurrency = {
-            {
-                {
-                    json workspacePreferences.currency_code
-                }
-            }
-        }
+        const workspaceLanguage = {{{json workspacePreferences.language_code}}}
+        const workspaceCurrency = {{{json workspacePreferences.currency_code}}}
         const workspaceLocale = workspaceLanguage === 'id' ? 'id-ID' : 'en-US'
         document.getElementById('topbar-date').textContent = d.toLocaleDateString(workspaceLocale, {
             weekday: 'short',
@@ -1115,7 +1103,7 @@
                 if (showSystemNotification && 'Notification' in window && Notification.permission ===
                     'granted') {
                     const unseenReminders = reminders.filter((reminder) => {
-                        const key = `stockflow-payment-reminder-${reminder.id}-${reminder.dueDate}`
+                        const key = `perparcels-payment-reminder-${reminder.id}-${reminder.dueDate}`
                         if (localStorage.getItem(key)) return false
                         localStorage.setItem(key, 'sent')
                         return true
@@ -1134,7 +1122,7 @@
                         const notification = new Notification(workspaceLanguage === 'id' ?
                             `Pembayaran ${timing.toLowerCase()}` : `${timing} payment`, {
                                 body: `${action} ${firstReminder.name}: ${amount}`,
-                                tag: `stockflow-payment-${firstReminder.id}`
+                                tag: `perparcels-payment-${firstReminder.id}`
                             })
                         notification.onclick = () => {
                             window.focus()
@@ -1169,15 +1157,11 @@
 
         refreshPaymentReminders('Notification' in window && Notification.permission === 'granted')
 
-        // Real-time socket listener
-        const socket = io();
-        socket.on('connect', () => {
-            console.log('Connected to StockFlow real-time server');
-        });
-        socket.on('inventory-updated', (data) => {
-            console.log('Update received:', data);
-            window.location.reload();
-        });
+        const socket = io()
+        socket.on('workspace-updated', () => window.location.reload())
+        socket.on('subscription-updated', () => {
+            if (window.location.pathname === '/workspace-settings') window.location.reload()
+        })
 
         window.setInterval(() => refreshPaymentReminders(true), 5 * 60 * 1000)
     </script>

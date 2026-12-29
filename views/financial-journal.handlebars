@@ -311,7 +311,7 @@ document.getElementById('journalForm').addEventListener('submit', async (event) 
     try {
         const response = await fetch('/api/financial-journal', {
             method: 'POST',
-            headers: {'Content-Type': 'application/json', ...window.stockFlowCsrfHeaders()},
+            headers: {'Content-Type': 'application/json', ...window.perParcelsCsrfHeaders()},
             body: JSON.stringify(Object.fromEntries(new FormData(event.target)))
         })
         const result = await response.json()
@@ -369,7 +369,7 @@ if (journalPaymentForm) {
         try {
             const response = await fetch(`/api/financial-journal/${encodeURIComponent(values.journalId)}/payment`, {
                 method: 'PATCH',
-                headers: {'Content-Type': 'application/json', ...window.stockFlowCsrfHeaders()},
+                headers: {'Content-Type': 'application/json', ...window.perParcelsCsrfHeaders()},
                 body: JSON.stringify({amountPaid: values.amountPaid, settlementDate: values.settlementDate})
             })
             const result = await response.json()

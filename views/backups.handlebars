@@ -12,7 +12,7 @@
 {{#unless encryptionConfigured}}
 <div class="alert alert-warning" role="alert">
     <strong>Backup encryption is not configured.</strong>
-    Generate a key in PowerShell with <code>node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"</code>, set the output as <code>BACKUP_ENCRYPTION_KEY</code> in your private server environment, then restart StockFlow. Do not share the key or commit it.
+    Generate a key in PowerShell with <code>node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"</code>, set the output as <code>BACKUP_ENCRYPTION_KEY</code> in your private server environment, then restart PerParcels. Do not share the key or commit it.
 </div>
 {{/unless}}
 
@@ -42,7 +42,7 @@
 <div class="op-card">
     <div class="op-card-header"><h2 class="op-card-title">Restore workspace</h2></div>
     <div class="op-card-body">
-        <p class="text-muted">Restore replaces records in this workspace. It only accepts an encrypted StockFlow snapshot made for this same workspace and schema.</p>
+        <p class="text-muted">Restore replaces records in this workspace. It only accepts an encrypted PerParcels snapshot made for this same workspace and schema.</p>
         <form id="restoreBackupForm" class="row g-3 align-items-end">
             <div class="col-md-8">
                 <label for="backupFile" class="form-label">Encrypted backup file</label>
@@ -63,7 +63,7 @@ document.getElementById('restoreBackupForm')?.addEventListener('submit', async (
     try {
         const response = await fetch('/api/backups/restore', {
             method: 'POST',
-            headers: {'Content-Type': 'application/octet-stream', ...window.stockFlowCsrfHeaders()},
+            headers: {'Content-Type': 'application/octet-stream', ...window.perParcelsCsrfHeaders()},
             body: await file.arrayBuffer()
         })
         const result = await response.json()

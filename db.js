@@ -17,6 +17,7 @@ const poolOptions = {
 }
 const basePool = mysql.createPool({...poolOptions, database: baseDatabase})
 const pools = new Map([[baseDatabase, basePool]])
+const schemaInitializations = new Map()
 const workspaceContext = new AsyncLocalStorage()
 
 const quoteIdentifier = (value) => {
@@ -42,7 +43,7 @@ const ensureSchema = async (targetPool) => {
         for (const colQuery of txnColumns) {
             try {
                 await targetPool.query(`ALTER TABLE inventory_transactions ${colQuery}`)
-            } catch (e) { if (e.errno !== 1060) {} }
+            } catch (e) { if (e.errno !== 1060) throw e }
         }
         
         // 2. Stock Transfers table & columns
@@ -59,7 +60,7 @@ const ensureSchema = async (targetPool) => {
         for (const colQuery of transferColumns) {
             try {
                 await targetPool.query(`ALTER TABLE stock_transfers ${colQuery}`)
-            } catch (e) { if (e.errno !== 1060) {} }
+            } catch (e) { if (e.errno !== 1060) throw e }
         }
 
         // 3. Purchase Orders table & columns
@@ -78,7 +79,7 @@ const ensureSchema = async (targetPool) => {
         for (const colQuery of poColumns) {
             try {
                 await targetPool.query(`ALTER TABLE purchase_orders ${colQuery}`)
-            } catch (e) { if (e.errno !== 1060) {} }
+            } catch (e) { if (e.errno !== 1060) throw e }
         }
 
         // 4. Purchase Order Items table
@@ -129,7 +130,7 @@ const ensureSchema = async (targetPool) => {
         for (const colQuery of costLayerColumns) {
             try {
                 await targetPool.query(`ALTER TABLE inventory_cost_layers ${colQuery}`)
-            } catch (e) { if (e.errno !== 1060) {} }
+            } catch (e) { if (e.errno !== 1060) throw e }
         }
 
         // 9. Suppliers table & columns
@@ -140,7 +141,7 @@ const ensureSchema = async (targetPool) => {
         )
         try {
             await targetPool.query("ALTER TABLE suppliers ADD COLUMN supplier_name VARCHAR(255) NULL")
-        } catch (e) { if (e.errno !== 1060) {} }
+        } catch (e) { if (e.errno !== 1060) throw e }
 
         // 10. Items table & columns
         await targetPool.query(
@@ -157,7 +158,7 @@ const ensureSchema = async (targetPool) => {
         for (const colQuery of itemColumns) {
             try {
                 await targetPool.query(`ALTER TABLE items ${colQuery}`)
-            } catch (e) { if (e.errno !== 1060) {} }
+            } catch (e) { if (e.errno !== 1060) throw e }
         }
 
         // 11. Warehouse table & columns
@@ -168,7 +169,7 @@ const ensureSchema = async (targetPool) => {
         )
         try {
             await targetPool.query("ALTER TABLE warehouse ADD COLUMN warehouse_name VARCHAR(255) NULL")
-        } catch (e) { if (e.errno !== 1060) {} }
+        } catch (e) { if (e.errno !== 1060) throw e }
 
         // 12. Shelves table & columns
         await targetPool.query(
@@ -179,7 +180,7 @@ const ensureSchema = async (targetPool) => {
         )
         try {
             await targetPool.query("ALTER TABLE shelves ADD COLUMN shelf_code VARCHAR(100) NULL")
-        } catch (e) { if (e.errno !== 1060) {} }
+        } catch (e) { if (e.errno !== 1060) throw e }
 
         // 13. Inventory table & columns
         await targetPool.query(
@@ -195,7 +196,7 @@ const ensureSchema = async (targetPool) => {
         for (const colQuery of invColumns) {
             try {
                 await targetPool.query(`ALTER TABLE inventory ${colQuery}`)
-            } catch (e) { if (e.errno !== 1060) {} }
+            } catch (e) { if (e.errno !== 1060) throw e }
         }
 
         // 14. Financial Journal table & columns
@@ -240,7 +241,7 @@ const ensureSchema = async (targetPool) => {
         for (const colQuery of journalColumns) {
             try {
                 await targetPool.query(`ALTER TABLE financial_journal ${colQuery}`)
-            } catch (e) { if (e.errno !== 1060) {} }
+            } catch (e) { if (e.errno !== 1060) throw e }
         }
 
         // 15. Financial Journal Import Summaries table
@@ -255,6 +256,7 @@ const ensureSchema = async (targetPool) => {
         )
     } catch (err) {
         console.error("Table initialization note:", err.message)
+        throw err
     }
 }
 
@@ -265,10 +267,21 @@ const getPool = (databaseName) => {
     return pools.get(databaseName)
 }
 
+const ensureSchemaOnce = (databaseName) => {
+    if (!schemaInitializations.has(databaseName)) {
+        const initialization = ensureSchema(getPool(databaseName)).catch((error) => {
+            schemaInitializations.delete(databaseName)
+            throw error
+        })
+        schemaInitializations.set(databaseName, initialization)
+    }
+    return schemaInitializations.get(databaseName)
+}
+
 const getCurrentPool = async () => {
     const dbName = workspaceContext.getStore() || baseDatabase
     const p = getPool(dbName)
-    await ensureSchema(p)
+    await ensureSchemaOnce(dbName)
     return p
 }
 
@@ -300,8 +313,8 @@ export const ensureWorkspaceDatabase = async (databaseName) => {
         "CREATE DATABASE IF NOT EXISTS " + quoteIdentifier(databaseName) + " CHARACTER SET " + characterSet + " COLLATE " + collation
     )
 
-    const workspacePool = getPool(databaseName)
-    await ensureSchema(workspacePool)
+    getPool(databaseName)
+    await ensureSchemaOnce(databaseName)
 }
 
 const pool = {

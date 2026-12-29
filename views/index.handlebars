@@ -132,7 +132,7 @@
     </div>
 <div class="hero-shell">
     <div class="hero-copy">
-        <span class="hero-badge">StockFlow</span>
+        <span class="hero-badge">PerParcels</span>
         <h1>{{translate "Manage inventory with confidence."}}</h1>
         <p>{{translate "Keep warehouse stock accurate, review supplier activity, and understand the financial impact of every movement from one operational dashboard."}}</p>
         <div class="hero-actions">
@@ -380,7 +380,7 @@
 const updateOnboardingStatus = async (status) => {
     const response = await fetch('/api/onboarding/status', {
         method: 'PATCH',
-        headers: {'Content-Type': 'application/json', ...window.stockFlowCsrfHeaders()},
+        headers: {'Content-Type': 'application/json', ...window.perParcelsCsrfHeaders()},
         body: JSON.stringify({status})
     })
     const result = await response.json()

@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="PerParcels helps you organize inventory, record stock movements, and keep an eye on purchasing and payments.">
+    <title>PerParcels | Inventory, made understandable</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ink: #17241f;
+            --muted: #617169;
+            --line: #dce5df;
+            --paper: #fbfdfb;
+            --green: #176b4a;
+            --green-dark: #10563b;
+            --lime: #d6ef74;
+            --orange: #e27a45;
+        }
+
+        * { box-sizing: border-box; }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            margin: 0;
+            color: var(--ink);
+            background: var(--paper);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 15px;
+            line-height: 1.6;
+        }
+
+        a { color: inherit; }
+
+        .site-header {
+            min-height: 76px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
+            padding: 14px max(24px, calc((100% - 1120px) / 2));
+            border-bottom: 1px solid var(--line);
+        }
+
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--ink);
+            font-family: 'Manrope', sans-serif;
+            font-size: 18px;
+            font-weight: 800;
+            text-decoration: none;
+        }
+
+        .brand-mark {
+            width: 36px;
+            height: 36px;
+            display: grid;
+            place-items: center;
+            background: var(--green);
+            color: var(--lime);
+            font-size: 19px;
+        }
+
+        .header-actions { display: flex; align-items: center; gap: 20px; }
+
+        .header-actions a { font-size: 14px; font-weight: 700; text-decoration: none; }
+
+        .header-actions .sign-in { color: var(--green); }
+
+        .button {
+            min-height: 46px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 18px;
+            border: 1px solid var(--green);
+            background: var(--green);
+            color: #fff;
+            font-size: 14px;
+            font-weight: 700;
+            text-decoration: none;
+            transition: background-color 140ms ease, transform 140ms ease;
+        }
+
+        .button:hover { background: var(--green-dark); transform: translateY(-1px); }
+        .button:focus-visible, a:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+
+        .intro-band {
+            overflow: hidden;
+            background-color: #edf4ee;
+            background-image: repeating-linear-gradient(135deg, transparent 0 28px, rgba(21, 65, 44, .035) 28px 29px);
+        }
+
+        .intro {
+            width: min(1120px, calc(100% - 48px));
+            min-height: 520px;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(360px, .92fr);
+            align-items: center;
+            gap: 64px;
+            margin: 0 auto;
+            padding: 70px 0;
+        }
+
+        .eyebrow {
+            margin: 0 0 14px;
+            color: var(--green);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+        }
+
+        h1, h2, h3 { font-family: 'Manrope', sans-serif; }
+
+        h1 {
+            max-width: 600px;
+            margin: 0;
+            font-size: 48px;
+            line-height: 1.12;
+        }
+
+        .intro-copy > p:not(.eyebrow) {
+            max-width: 520px;
+            margin: 20px 0 0;
+            color: #495b51;
+            font-size: 17px;
+        }
+
+        .intro-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; margin-top: 28px; }
+        .text-link { color: var(--green); font-size: 14px; font-weight: 700; text-decoration: none; }
+
+        .preview {
+            padding: 24px;
+            border: 1px solid #d5e0d8;
+            background: rgba(251, 253, 251, .92);
+            box-shadow: 14px 14px 0 rgba(23, 107, 74, .11);
+            animation: rise-in 500ms ease-out both;
+        }
+
+        .preview-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+        .preview-top strong { font-family: 'Manrope', sans-serif; font-size: 15px; }
+        .preview-tag { padding: 4px 8px; background: #e7f2e9; color: var(--green); font-size: 11px; font-weight: 700; }
+        .preview-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 18px 0; }
+        .preview-kpi { padding: 13px; border-left: 2px solid var(--green); background: #f1f6f1; }
+        .preview-kpi span { display: block; color: var(--muted); font-size: 11px; font-weight: 600; }
+        .preview-kpi strong { display: block; margin-top: 4px; font-family: 'Manrope', sans-serif; font-size: 23px; line-height: 1.2; }
+        .preview-list { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .preview-list th { padding: 9px 5px; color: var(--muted); font-size: 10px; text-align: left; text-transform: uppercase; }
+        .preview-list td { padding: 11px 5px; border-top: 1px solid var(--line); }
+        .preview-list td:last-child, .preview-list th:last-child { text-align: right; }
+        .stock-status { color: var(--green); font-weight: 700; }
+        .preview-note { margin: 12px 0 0; color: var(--muted); font-size: 11px; }
+
+        .how-it-works, .capabilities, .closing { width: min(1120px, calc(100% - 48px)); margin: 0 auto; }
+        .how-it-works { padding: 78px 0 82px; }
+        .section-heading { max-width: 640px; margin-bottom: 32px; }
+        .section-heading h2 { margin: 0; font-size: 32px; line-height: 1.2; }
+        .section-heading p { margin: 10px 0 0; color: var(--muted); }
+
+        .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; padding: 0; margin: 0; list-style: none; counter-reset: step; }
+        .steps li { min-height: 188px; padding: 20px 18px; border-top: 2px solid var(--green); background: #f4f7f3; counter-increment: step; }
+        .steps li::before { content: '0' counter(step); color: var(--orange); font-family: 'Manrope', sans-serif; font-size: 13px; font-weight: 800; }
+        .steps h3 { margin: 14px 0 7px; font-size: 17px; }
+        .steps p { margin: 0; color: var(--muted); font-size: 13px; }
+
+        .capabilities { display: grid; grid-template-columns: .8fr 1.2fr; gap: 72px; padding: 34px 0 82px; border-top: 1px solid var(--line); }
+        .capabilities h2 { margin: 0; font-size: 27px; line-height: 1.25; }
+        .capabilities > p { margin: 0; color: var(--muted); }
+        .capability-list { grid-column: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 18px 28px; margin: -38px 0 0; padding: 0; list-style: none; }
+        .capability-list li { padding-left: 14px; border-left: 2px solid var(--orange); }
+        .capability-list strong { display: block; font-size: 14px; }
+        .capability-list span { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
+
+        .closing-wrap { background: var(--green); color: #fff; }
+        .closing { display: flex; justify-content: space-between; align-items: center; gap: 28px; padding: 36px 0; }
+        .closing h2 { margin: 0; font-size: 25px; }
+        .closing p { margin: 5px 0 0; color: #d9e8dd; font-size: 14px; }
+        .closing .button { flex: 0 0 auto; border-color: var(--lime); background: var(--lime); color: var(--ink); }
+        .closing .button:hover { background: #c8e35e; }
+
+        footer { display: flex; justify-content: space-between; gap: 20px; width: min(1120px, calc(100% - 48px)); margin: 0 auto; padding: 22px 0; color: var(--muted); font-size: 12px; }
+        footer a { color: var(--green); font-weight: 700; text-decoration: none; }
+
+        @keyframes rise-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        @media (max-width: 800px) {
+            .intro { min-height: 0; grid-template-columns: 1fr; gap: 40px; padding: 58px 0; }
+            .preview { max-width: 560px; }
+            .steps { grid-template-columns: 1fr 1fr; }
+            .capabilities { grid-template-columns: 1fr; gap: 14px; }
+            .capability-list { grid-column: auto; margin: 12px 0 0; }
+        }
+
+        @media (max-width: 520px) {
+            .site-header { min-height: 68px; padding: 12px 18px; }
+            .brand { font-size: 16px; }
+            .brand-mark { width: 32px; height: 32px; }
+            .header-actions { gap: 13px; }
+            .header-actions a { font-size: 12px; }
+            .header-actions .button { min-height: 40px; padding: 0 11px; }
+            .intro, .how-it-works, .capabilities, .closing, footer { width: calc(100% - 36px); }
+            .intro { padding: 48px 0; }
+            h1 { font-size: 38px; }
+            .intro-copy > p:not(.eyebrow) { font-size: 15px; }
+            .preview { padding: 17px; box-shadow: 8px 8px 0 rgba(23, 107, 74, .11); }
+            .how-it-works { padding: 58px 0; }
+            .section-heading h2 { font-size: 27px; }
+            .steps { grid-template-columns: 1fr; gap: 12px; }
+            .steps li { min-height: 0; }
+            .capability-list { grid-template-columns: 1fr; }
+            .closing { align-items: flex-start; flex-direction: column; }
+            footer { flex-direction: column; gap: 6px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+        }
+    </style>
+</head>
+<body>
+    <header class="site-header">
+        <a class="brand" href="/" aria-label="PerParcels home">
+            <span class="brand-mark" aria-hidden="true">P</span>
+            <span>PerParcels</span>
+        </a>
+        <nav class="header-actions" aria-label="Account">
+            <a class="sign-in" href="/login">Sign in</a>
+            <a class="button" href="/register">Create account</a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="intro-band">
+            <div class="intro">
+                <div class="intro-copy">
+                    <p class="eyebrow">A clear view of your inventory</p>
+                    <h1>Know what's in stock. Know what happens next.</h1>
+                    <p>PerParcels brings your items, locations, purchasing, stock movements, and payment records into one practical workspace.</p>
+                    <div class="intro-actions">
+                        <a class="button" href="/register">Create your account</a>
+                        <a class="text-link" href="#how-it-works">See how it works</a>
+                    </div>
+                </div>
+                <div class="preview" aria-label="Example inventory workspace overview">
+                    <div class="preview-top">
+                        <strong>Inventory overview</strong>
+                        <span class="preview-tag">EXAMPLE</span>
+                    </div>
+                    <div class="preview-kpis">
+                        <div class="preview-kpi"><span>Items tracked</span><strong>128</strong></div>
+                        <div class="preview-kpi"><span>Stock on hand</span><strong>2,460</strong></div>
+                    </div>
+                    <table class="preview-list">
+                        <thead><tr><th>Item</th><th>Location</th><th>Quantity</th></tr></thead>
+                        <tbody>
+                            <tr><td>Parcel box M</td><td>Warehouse A</td><td class="stock-status">640</td></tr>
+                            <tr><td>Wrapping paper</td><td>Warehouse A</td><td class="stock-status">215</td></tr>
+                            <tr><td>Label roll</td><td>Warehouse B</td><td class="stock-status">82</td></tr>
+                        </tbody>
+                    </table>
+                    <p class="preview-note">Illustrative example, not live account data.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="how-it-works" id="how-it-works">
+            <div class="section-heading">
+                <p class="eyebrow">How it works</p>
+                <h2>Start with your stock. Keep every movement connected.</h2>
+                <p>Set up the basics once, then record day-to-day operations as they happen.</p>
+            </div>
+            <ol class="steps">
+                <li>
+                    <h3>Set up your workspace</h3>
+                    <p>Add warehouses, shelves, items, units, brands, and suppliers to match how your business is organized.</p>
+                </li>
+                <li>
+                    <h3>Receive incoming stock</h3>
+                    <p>Create a purchase order, record the delivery, and place received quantities in the right location.</p>
+                </li>
+                <li>
+                    <h3>Record sales and transfers</h3>
+                    <p>Log stock out, move items between warehouses, or note pre-orders while customers wait for stock.</p>
+                </li>
+                <li>
+                    <h3>Review stock and payments</h3>
+                    <p>See stock levels, low-stock items, pending orders, transaction history, and payment due dates.</p>
+                </li>
+            </ol>
+        </section>
+
+        <section class="capabilities" aria-labelledby="capabilities-title">
+            <h2 id="capabilities-title">The details stay connected.</h2>
+            <p>Inventory activity feeds into the views your team needs to make decisions, from the item record to the financial journal.</p>
+            <ul class="capability-list">
+                <li><strong>Multiple warehouses</strong><span>Track quantities by warehouse and shelf.</span></li>
+                <li><strong>Stock costing</strong><span>Review inventory value using FIFO or weighted average costing.</span></li>
+                <li><strong>Financial journal</strong><span>Follow purchase and sales totals, balances, and settlement dates.</span></li>
+                <li><strong>Team access</strong><span>Invite staff and admins to work in your workspace.</span></li>
+            </ul>
+        </section>
+
+        <section class="closing-wrap">
+            <div class="closing">
+                <div>
+                    <h2>Ready to organize your inventory?</h2>
+                    <p>Create an account and set up your first workspace.</p>
+                </div>
+                <a class="button" href="/register">Create account</a>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <span>PerParcels · Inventory management</span>
+        <a href="/login">Already have an account? Sign in</a>
+    </footer>
+</body>
+</html>

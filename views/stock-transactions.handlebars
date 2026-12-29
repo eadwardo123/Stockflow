@@ -63,8 +63,8 @@
     <div style="flex:1;">
         <div style="font-weight:700;font-size:13.5px;color:#1e40af;">Want to restock from a supplier?</div>
         <div style="font-size:12.5px;color:#3b82f6;margin-top:1px;">
-            This page is for <strong>customer sales &amp; returns</strong> only.
-            To add new stock from a supplier, create a <strong>Purchase Order</strong> and receive it.
+            Use <strong>Sell to customer</strong> for sales. For a quick one-item restock, choose <strong>Quick supplier purchase</strong>;
+            use <strong>Purchase Orders</strong> to track a supplier order before receiving it.
         </div>
     </div>
     <a href="/purchase-orders" class="btn btn-sm btn-primary" style="white-space:nowrap;flex-shrink:0;">
@@ -106,10 +106,11 @@ ITEM_COSTS[{{item_id}}] = {
                     <div class="col-12">
                         <label class="form-label">Transaction mode</label>
                         <div class="btn-group w-100 mb-2" role="group" aria-label="Choose buy or sell">
-                            <button type="button" class="btn btn-outline-primary active" data-transaction-mode="SELL" aria-pressed="true">Sell stock</button>
-                            <button type="button" class="btn btn-outline-primary" data-transaction-mode="PURCHASE" aria-pressed="false">Buy stock</button>
+                            <button type="button" class="btn btn-outline-primary active" data-transaction-mode="SELL" aria-pressed="true">Sell to customer</button>
+                            <button type="button" class="btn btn-outline-primary" data-transaction-mode="PURCHASE" aria-pressed="false">Quick supplier purchase</button>
                             <button type="button" class="btn btn-outline-secondary" data-transaction-mode="BUY" aria-pressed="false">Customer return</button>
                         </div>
+                        <div id="transactionModeHelp" class="form-text" aria-live="polite"></div>
                         <select name="type" id="txnType" class="form-select visually-hidden" aria-hidden="true" tabindex="-1">
                             <option value="SELL">Sell to customer (stock goes OUT)</option>
                             <option value="PURCHASE">Buy stock from supplier (stock comes IN)</option>
@@ -143,15 +144,17 @@ ITEM_COSTS[{{item_id}}] = {
                         <input name="quantity" id="txnQty" type="number" min="0.001" step="0.001" class="form-control" placeholder="0" required>
                         <div id="qtyAvailableText" style="font-size:11.5px;margin-top:4px;font-weight:500;"></div>
                     </div>
-                    <div class="col-12" id="costingMethodField">
-                        <label class="form-label">Costing method for this sale</label>
-                        <input type="hidden" name="costingMethod" id="costingMethod" value="WAC">
-                        <div class="btn-group w-100" role="group" aria-label="Select one costing method for this sale">
-                            <button type="button" class="btn btn-outline-primary active" data-costing-method="WAC" aria-pressed="true">WAC · average cost</button>
-                            <button type="button" class="btn btn-outline-primary" data-costing-method="FIFO" aria-pressed="false">FIFO · oldest stock first</button>
+                    <details class="col-12" id="costingMethodField">
+                        <summary class="form-label">Advanced: costing method (WAC is selected by default)</summary>
+                        <div class="pt-2">
+                            <input type="hidden" name="costingMethod" id="costingMethod" value="WAC">
+                            <div class="btn-group w-100" role="group" aria-label="Select one costing method for this sale">
+                                <button type="button" class="btn btn-outline-primary active" data-costing-method="WAC" aria-pressed="true">WAC · average cost</button>
+                                <button type="button" class="btn btn-outline-primary" data-costing-method="FIFO" aria-pressed="false">FIFO · oldest stock first</button>
+                            </div>
+                            <div class="form-text">Choose the method your business uses to value stock.</div>
                         </div>
-                        <div class="form-text">Only the selected method calculates COGS and profit for this sale.</div>
-                    </div>
+                    </details>
                     <div class="col-6">
                         <label class="form-label">Selling price / unit</label>
                         <input name="salePrice" id="salePrice" type="number" min="0.01" step="0.01" class="form-control" placeholder="0.00" required>
@@ -226,8 +229,8 @@ ITEM_COSTS[{{item_id}}] = {
                     </div>
                     <div class="col-12">
                         <div class="alert alert-info py-2 mb-0" style="font-size:12px;">
-                            Journal fields including stock remaining, brand, serial number, totals, balances, payment status, and profit are linked and calculated automatically.
-                            <span id="paymentStatusPreview" class="fw-semibold"></span>
+                            Review the total and remaining balance before saving. Stock and the financial journal update together.
+                            <div id="paymentStatusPreview" class="fw-semibold mt-1" aria-live="polite"></div>
                         </div>
                     </div>
 
@@ -252,7 +255,7 @@ ITEM_COSTS[{{item_id}}] = {
                                 <span class="cost-row-value primary" id="cpSuggestedUnit">—</span>
                             </div>
                             <div class="cost-row">
-                                <span class="cost-row-label">Suggested price × qty</span>
+                                <span class="cost-row-label">Sale subtotal</span>
                                 <span class="cost-row-value primary" id="cpSuggestedTotal">—</span>
                             </div>
                             <div class="cost-row">
@@ -260,12 +263,12 @@ ITEM_COSTS[{{item_id}}] = {
                                 <span class="cost-row-value" id="cpCogs">—</span>
                             </div>
                             <div class="cost-row">
-                                <span class="cost-row-label">Est. gross profit</span>
+                                <span class="cost-row-label">Est. profit after discount &amp; commission</span>
                                 <span class="cost-row-value success" id="cpProfit">—</span>
                             </div>
                             <div class="margin-bar-wrap">
                                 <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--color-muted);margin-bottom:4px;">
-                                    <span>Gross margin</span>
+                                    <span>Estimated margin after commission</span>
                                     <span id="cpMarginPct">—</span>
                                 </div>
                                 <div class="margin-bar-bg">
@@ -276,7 +279,7 @@ ITEM_COSTS[{{item_id}}] = {
                     </div>
 
                     <div class="col-12 pt-1">
-                        <button class="btn btn-primary w-100" type="submit">Record transaction</button>
+                        <button class="btn btn-primary w-100" type="submit">Record sale</button>
                     </div>
                 </form>
             </div>
@@ -382,6 +385,8 @@ const returnUnitCost = document.getElementById('returnUnitCost')
 const productionDate = document.getElementById('productionDate')
 const counterpartyLabel = document.getElementById('counterpartyLabel')
 const counterpartyName = document.getElementById('counterpartyName')
+const transactionModeHelp = document.getElementById('transactionModeHelp')
+const paymentStatusPreview = document.getElementById('paymentStatusPreview')
 const amountPaidInput = form.elements.amountPaid
 const settlementDateFields = {
     purchase: document.getElementById('purchaseSettlementDateField'),
@@ -610,6 +615,7 @@ shelfSel.addEventListener('change', () => {
 
 // ── Cost panel ──────────────────────────────────────────
 const workspaceNumberLocale = {{{json workspacePreferences.language_code}}} === 'id' ? 'id-ID' : 'en-US'
+const workspaceCurrencyCode = {{{json workspacePreferences.currency_code}}} || 'IDR'
 function fmt(n) { return Number(n).toLocaleString(workspaceNumberLocale, {minimumFractionDigits: 2, maximumFractionDigits: 4}) }
 
 function updateCostPanel() {
@@ -651,8 +657,11 @@ function updateCostPanel() {
     const actualUnit = Number(salePrice.value) || 0
     const suggestedTotal = actualUnit * qty
     const cogsVal = method === 'WAC' ? methodUnitCost * qty : fifoCovered ? fifoCogs : 0
-    const profit         = suggestedTotal - cogsVal
-    const marginPct      = suggestedTotal > 0 ? (profit / suggestedTotal * 100) : 0
+    const discount = Number(form.elements.discountAmount.value) || 0
+    const commission = Number(form.elements.commission.value) || 0
+    const netSales = Math.max(0, suggestedTotal - discount)
+    const profit = netSales - cogsVal - commission
+    const marginPct = netSales > 0 ? (profit / netSales * 100) : 0
 
     const hasCost = method === 'WAC' ? Number(cost.avg_cost) > 0 : fifoCovered && fifoCogs > 0
     document.getElementById('costPanelMethodTitle').textContent = method === 'WAC'
@@ -676,6 +685,7 @@ function updateCostPanel() {
     document.getElementById('cpProfit').textContent        = qty && hasCost && fifoCovered ? fmt(profit) : '—'
     document.getElementById('cpMarginPct').textContent     = qty && hasCost && fifoCovered ? marginPct.toFixed(1) + '%' : '—'
     document.getElementById('cpMarginBar').style.width     = Math.min(100, Math.max(0, marginPct)).toFixed(1) + '%'
+    updatePaymentStatusPreview()
 }
 
 function updateTransactionMode() {
@@ -684,6 +694,12 @@ function updateTransactionMode() {
     const isReturn = txnType.value === 'BUY'
     counterpartyLabel.textContent = isPurchase ? 'Supplier name' : 'Customer name'
     counterpartyName.placeholder = isPurchase ? 'Enter supplier name' : 'Enter customer name'
+    transactionModeHelp.textContent = isSale
+        ? 'Stock leaves this shelf. The sale and its stock movement are recorded together.'
+        : isPurchase
+            ? 'Records a single supplier purchase now. For an order you will receive later, use Purchase Orders.'
+            : 'Adds returned stock back. Enter the customer and the original unit cost.'
+    submitBtn.textContent = isSale ? 'Record sale' : isPurchase ? 'Record supplier purchase' : 'Record customer return'
     document.getElementById('purchaseCostField').hidden = !isPurchase
     document.getElementById('returnCostField').hidden = !isReturn
     document.getElementById('productionDateField').hidden = !isPurchase
@@ -725,14 +741,23 @@ function updatePaymentStatusPreview() {
     const subtotal = qty * unitPrice
     const total = isSale ? Math.max(0, subtotal - discount) * (1 + taxRate / 100) : subtotal
     const paid = Number(amountPaidInput.value) || 0
-    const status = total <= 0
-        ? 'Enter quantity and price to calculate payment status.'
-        : paid <= 0
-            ? 'Payment status: Unpaid'
-            : paid >= total
-                ? 'Payment status: Paid'
-                : 'Payment status: Partially paid'
-    document.getElementById('paymentStatusPreview').textContent = ` ${status}`
+    const remaining = Math.max(0, total - paid)
+    const discountInvalid = isSale && discount > subtotal
+    const paymentInvalid = paid > total
+    const commission = isSale ? Number(form.elements.commission.value) || 0 : 0
+    const paidCommission = isSale ? Number(form.elements.paidCommission.value) || 0 : 0
+    const commissionInvalid = isSale && paidCommission > commission
+    let status = 'Enter quantity and price to calculate payment status.'
+    if (discountInvalid) status = 'Discount cannot be greater than the sale subtotal.'
+    else if (paymentInvalid) status = 'Amount paid cannot be greater than the total.'
+    else if (commissionInvalid) status = 'Paid commission cannot be greater than commission.'
+    else if (total > 0 && paid <= 0) status = 'Payment status: Unpaid'
+    else if (total > 0 && paid >= total) status = 'Payment status: Paid'
+    else if (total > 0) status = 'Payment status: Partially paid'
+    paymentStatusPreview.textContent = total > 0
+        ? `Total: ${workspaceCurrencyCode} ${fmt(total)} · Paid: ${workspaceCurrencyCode} ${fmt(paid)} · Remaining: ${workspaceCurrencyCode} ${fmt(remaining)}. ${status}`
+        : status
+    return !discountInvalid && !paymentInvalid && !commissionInvalid
 }
 
 txnType.addEventListener('change', () => {
@@ -771,9 +796,14 @@ txnQty.addEventListener('input', () => {
 salePrice.addEventListener('input', () => {
     delete salePrice.dataset.suggestedPrice
     updateCostPanel()
+    updatePaymentStatusPreview()
 })
-;[purchaseUnitCost, returnUnitCost, amountPaidInput, form.elements.taxPct, form.elements.discountAmount]
-    .forEach((input) => input.addEventListener('input', updatePaymentStatusPreview))
+;[purchaseUnitCost, returnUnitCost, amountPaidInput, form.elements.taxPct, form.elements.discountAmount,
+    form.elements.commission, form.elements.paidCommission]
+    .forEach((input) => input.addEventListener('input', () => {
+        updateCostPanel()
+        updatePaymentStatusPreview()
+    }))
 
 // Initialize locations and cost panel on page load
 updateTransactionMode()
@@ -783,10 +813,15 @@ updateCostPanel()
 // ── Submit ──────────────────────────────────────────────
 form.addEventListener('submit', async (event) => {
     event.preventDefault()
+    if (!updatePaymentStatusPreview()) {
+        message.className = 'alert alert-danger'
+        message.textContent = paymentStatusPreview.textContent
+        return
+    }
     try {
         const response = await fetch('/api/transactions', {
             method: 'POST',
-            headers: {'Content-Type': 'application/json', ...window.stockFlowCsrfHeaders()},
+            headers: {'Content-Type': 'application/json', ...window.perParcelsCsrfHeaders()},
             body: JSON.stringify(Object.fromEntries(new FormData(form)))
         })
         const result = await response.json()

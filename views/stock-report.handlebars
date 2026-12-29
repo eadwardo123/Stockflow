@@ -49,7 +49,7 @@
                 try {
                     const response = await fetch('/api/reset-operational-data', {
                         method: 'POST',
-                        headers: {'Content-Type': 'application/json', ...window.stockFlowCsrfHeaders()}
+                        headers: {'Content-Type': 'application/json', ...window.perParcelsCsrfHeaders()}
                     })
                     const result = await response.json()
                     if (!response.ok) throw new Error(result.error || 'Reset failed')
